@@ -16,7 +16,7 @@
 ## 构建前
 
 1. 安装 Flutter 3.50.x（开发时 3.50.3）与 Dart 3.14。
-2. Android：Android SDK、Platform Tools、JDK 17。
+2. Android：Android SDK、Platform Tools、JDK 21（Gradle 运行 JDK；App 源码兼容级别仍为 Java 17）。
 3. iOS：macOS、Xcode（iOS 15+）；工程使用 Swift Package Manager，不需要 CocoaPods。
 4. 在仓库根目录执行：
 
@@ -35,7 +35,7 @@ flutter build ios --release --no-codesign
 
 App 默认内置当前 EVE 开发者应用的公开 client id 与回调；如需覆盖，使用 `--dart-define=EVE_CLIENT_ID=...`、`--dart-define=EVE_REDIRECT_URI=...`。不要把 client secret 写进源码、构建参数或仓库。
 
-6. 构建 Linux 主机：在目标 Linux 构建机执行 `tooling/host/build-linux.sh`；部署见 [host-deployment.md](host-deployment.md)。
+6. 构建 Linux 主机：在目标 Linux 构建机安装 Dart SDK 3.14+，执行 `tooling/host/build-linux.sh`（不需要 Flutter）；部署见 [host-deployment.md](host-deployment.md)。
 
 ## 真机验收（必须人工执行）
 

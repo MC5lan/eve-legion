@@ -4,13 +4,13 @@
 
 ## 构建
 
-在 Linux 构建机或 CI 上：
+在 Linux 构建机或 CI 上（只需要 Dart SDK 3.14+，不需要 Flutter）：
 
 ```bash
 tooling/host/build-linux.sh
 ```
 
-产物：`build/eve-legion-host`（目标架构的 Linux 二进制）。
+脚本会把主机需要的纯 Dart 包复制到临时 workspace，独立解析依赖并编译，不把 Flutter App 纳入主机依赖；产物：`build/eve-legion-host`（目标架构的 Linux 二进制）。
 
 ## 安装
 

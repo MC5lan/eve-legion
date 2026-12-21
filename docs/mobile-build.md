@@ -5,7 +5,7 @@
 ## 前置条件
 
 - Flutter 3.50.x（本项目在 3.50.3 上开发），Dart 3.14。
-- Android：Android SDK、Platform Tools 与 JDK 17；Android 包名为 `com.evelegion.app`。
+- Android：Android SDK、Platform Tools 与 JDK 21（Gradle 运行 JDK；App 源码兼容级别为 Java 17）；Android 包名为 `com.evelegion.app`。
 - iOS：macOS、Xcode（支持 iOS 15+）、CocoaPods 不是必需项；工程默认使用 Swift Package Manager。
 - 不需要 Flutter 打包 Node、PRoot 或任何 JS 运行时。
 
@@ -88,7 +88,7 @@ release APK 目前使用 Flutter 模板的 debug 签名，仅用于安装验证�
 仓库包含 `.github/workflows/ci.yml`：
 
 - Ubuntu：Dart/Flutter 静态分析、全部单元测试、嵌入式主机冒烟、主机可执行文件编译。
-- Ubuntu + JDK 17：release APK 编译，产物作为 artifact 上传。
+- Ubuntu + JDK 21：release APK 编译，产物作为 artifact 上传。
 - macOS：release iOS 无签名编译。
 
 CI 默认使用仓库内置的公开 EVE client id；若设置了 GitHub variable `EVE_CLIENT_ID` 则覆盖它。CI 不进行真实 EVE 登录，也不使用 client secret。真实联调仍需要人工通过 EVE 登录完成授权。
