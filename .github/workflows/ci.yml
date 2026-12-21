@@ -78,6 +78,7 @@ jobs:
         continue-on-error: true
         run: |
           set -o pipefail
+          cd apps/mobile
           if [ -n "$EVE_CLIENT_ID" ]; then
             flutter build apk --release --dart-define=EVE_CLIENT_ID="$EVE_CLIENT_ID" 2>&1 | tee /var/tmp/android-build.log
           else
@@ -123,6 +124,7 @@ jobs:
         continue-on-error: true
         run: |
           set -o pipefail
+          cd apps/mobile
           if [ -n "$EVE_CLIENT_ID" ]; then
             flutter build ios --release --no-codesign --dart-define=EVE_CLIENT_ID="$EVE_CLIENT_ID" 2>&1 | tee /var/tmp/ios-build.log
           else
