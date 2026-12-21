@@ -9,6 +9,9 @@ concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+permissions:
+  contents: write
+
 jobs:
   core-and-host:
     runs-on: ubuntu-latest
@@ -29,7 +32,30 @@ jobs:
       - run: '"$FLUTTER_DART" test packages/eve_core packages/eve_host packages/eve_client apps/mobile/test'
       - run: '"$FLUTTER_DART" run apps/mobile/tool/local_host_smoke.dart'
       - run: '"$FLUTTER_DART" run apps/mobile/tool/ssh_key_smoke.dart'
-      - run: '"$FLUTTER_DART" compile exe apps/host/bin/host.dart -o build/eve-legion-host'
+      - name: Build host executable
+        id: host_build
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          mkdir -p build
+          "$FLUTTER_DART" compile exe apps/host/bin/host.dart -o build/eve-legion-host 2>&1 | tee /var/tmp/host-build.log
+      - name: Publish host failure log
+        if: steps.host_build.outcome == 'failure'
+        run: |
+          set -e
+          flutter doctor -v > /var/tmp/flutter-doctor.log 2>&1 || true
+          test -f /var/tmp/host-build.log || echo "host build log was not captured" > /var/tmp/host-build.log
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          mkdir -p .ci-diagnostics
+          cp /var/tmp/host-build.log .ci-diagnostics/host-build.log
+          cp /var/tmp/flutter-doctor.log .ci-diagnostics/flutter-doctor.log
+          git add -f .ci-diagnostics/host-build.log .ci-diagnostics/flutter-doctor.log
+          git commit -m "ci: host build failure log"
+          git push --force origin HEAD:refs/heads/ci-diag-host
+      - name: Fail host build
+        if: steps.host_build.outcome == 'failure'
+        run: exit 1
 
   android:
     runs-on: ubuntu-latest
@@ -48,16 +74,37 @@ jobs:
           cache: true
       - run: flutter pub get
       - name: Build release APK
+        id: build
+        continue-on-error: true
         run: |
+          set -o pipefail
           if [ -n "$EVE_CLIENT_ID" ]; then
-            flutter build apk --release --dart-define=EVE_CLIENT_ID="$EVE_CLIENT_ID"
+            flutter build apk --release --dart-define=EVE_CLIENT_ID="$EVE_CLIENT_ID" 2>&1 | tee /var/tmp/android-build.log
           else
-            flutter build apk --release
+            flutter build apk --release 2>&1 | tee /var/tmp/android-build.log
           fi
-      - uses: actions/upload-artifact@v4
+      - name: Publish Android failure log
+        if: steps.build.outcome == 'failure'
+        run: |
+          set -e
+          flutter doctor -v > /var/tmp/flutter-doctor.log 2>&1 || true
+          test -f /var/tmp/android-build.log || echo "android build log was not captured" > /var/tmp/android-build.log
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          mkdir -p .ci-diagnostics
+          cp /var/tmp/android-build.log .ci-diagnostics/android-build.log
+          cp /var/tmp/flutter-doctor.log .ci-diagnostics/flutter-doctor.log
+          git add -f .ci-diagnostics/android-build.log .ci-diagnostics/flutter-doctor.log
+          git commit -m "ci: android build failure log"
+          git push --force origin HEAD:refs/heads/ci-diag-android
+      - if: steps.build.outcome == 'success'
+        uses: actions/upload-artifact@v4
         with:
           name: eve-legion-android
           path: apps/mobile/build/app/outputs/flutter-apk/app-release.apk
+      - name: Fail APK build
+        if: steps.build.outcome == 'failure'
+        run: exit 1
 
   ios:
     runs-on: macos-15
@@ -72,9 +119,29 @@ jobs:
           cache: true
       - run: flutter pub get
       - name: Build unsigned iOS release
+        id: build
+        continue-on-error: true
         run: |
+          set -o pipefail
           if [ -n "$EVE_CLIENT_ID" ]; then
-            flutter build ios --release --no-codesign --dart-define=EVE_CLIENT_ID="$EVE_CLIENT_ID"
+            flutter build ios --release --no-codesign --dart-define=EVE_CLIENT_ID="$EVE_CLIENT_ID" 2>&1 | tee /var/tmp/ios-build.log
           else
-            flutter build ios --release --no-codesign
+            flutter build ios --release --no-codesign 2>&1 | tee /var/tmp/ios-build.log
           fi
+      - name: Publish iOS failure log
+        if: steps.build.outcome == 'failure'
+        run: |
+          set -e
+          flutter doctor -v > /var/tmp/flutter-doctor.log 2>&1 || true
+          test -f /var/tmp/ios-build.log || echo "ios build log was not captured" > /var/tmp/ios-build.log
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          mkdir -p .ci-diagnostics
+          cp /var/tmp/ios-build.log .ci-diagnostics/ios-build.log
+          cp /var/tmp/flutter-doctor.log .ci-diagnostics/flutter-doctor.log
+          git add -f .ci-diagnostics/ios-build.log .ci-diagnostics/flutter-doctor.log
+          git commit -m "ci: ios build failure log"
+          git push --force origin HEAD:refs/heads/ci-diag-ios
+      - name: Fail iOS build
+        if: steps.build.outcome == 'failure'
+        run: exit 1
