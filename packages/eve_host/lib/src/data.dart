@@ -163,12 +163,42 @@ class HostDataService {
     String workspaceId, {
     int limit = 50,
     int offset = 0,
+    String? q,
   }) {
     final safeLimit = limit.clamp(1, 200);
     final safeOffset = offset < 0 ? 0 : offset;
-    final summary = database.db
-        .select(
-          '''
+    final query = q?.trim() ?? '';
+    final where = StringBuffer('a.workspace_id = ?');
+    final params = <Object?>[workspaceId];
+    if (query.isNotEmpty) {
+      final pattern = _likePattern(query);
+      where.write('''
+        AND (
+          tn.name LIKE ? ESCAPE '\\' COLLATE NOCASE
+          OR ln.name LIKE ? ESCAPE '\\' COLLATE NOCASE
+          OR s.name LIKE ? ESCAPE '\\' COLLATE NOCASE
+          OR ptn.name LIKE ? ESCAPE '\\' COLLATE NOCASE
+          OR CAST(a.type_id AS TEXT) LIKE ? ESCAPE '\\'
+          OR CAST(a.item_id AS TEXT) LIKE ? ESCAPE '\\'
+          OR CAST(a.location_id AS TEXT) LIKE ? ESCAPE '\\'
+        )
+      ''');
+      params.addAll(List<Object?>.filled(7, pattern));
+    }
+    const from = '''
+      FROM assets a
+      LEFT JOIN price_quotes pq ON pq.type_id = a.type_id
+      LEFT JOIN universe_names tn ON tn.id = a.type_id
+      LEFT JOIN universe_names ln ON ln.id = a.location_id
+      LEFT JOIN structures s
+        ON s.workspace_id = a.workspace_id
+       AND s.structure_id = a.location_id
+      LEFT JOIN assets pa
+        ON pa.workspace_id = a.workspace_id
+       AND pa.item_id = a.location_id
+      LEFT JOIN universe_names ptn ON ptn.id = pa.type_id
+    ''';
+    final summary = database.db.select('''
       SELECT COUNT(*) AS total,
              COUNT(DISTINCT a.type_id) AS distinct_types,
              COUNT(DISTINCT a.location_id) AS distinct_locations,
@@ -185,13 +215,9 @@ class HostDataService {
                END
              ), 0.0) AS estimated_value,
              MAX(pq.fetched_at) AS prices_fetched_at
-      FROM assets a
-      LEFT JOIN price_quotes pq ON pq.type_id = a.type_id
-      WHERE a.workspace_id = ?
-      ''',
-          [workspaceId],
-        )
-        .first;
+      $from
+      WHERE $where
+      ''', params).first;
     final rows = database.db.select(
       '''
       SELECT a.item_id, a.type_id, a.location_id, a.location_flag,
@@ -207,22 +233,12 @@ class HostDataService {
                  CASE WHEN pa.item_id IS NOT NULL THEN 'item' END
                )
              END AS location_category
-      FROM assets a
-      LEFT JOIN price_quotes pq ON pq.type_id = a.type_id
-      LEFT JOIN universe_names tn ON tn.id = a.type_id
-      LEFT JOIN universe_names ln ON ln.id = a.location_id
-      LEFT JOIN structures s
-        ON s.workspace_id = a.workspace_id
-       AND s.structure_id = a.location_id
-      LEFT JOIN assets pa
-        ON pa.workspace_id = a.workspace_id
-       AND pa.item_id = a.location_id
-      LEFT JOIN universe_names ptn ON ptn.id = pa.type_id
-      WHERE a.workspace_id = ?
+      $from
+      WHERE $where
       ORDER BY a.type_id ASC, a.item_id ASC
       LIMIT ? OFFSET ?
       ''',
-      [workspaceId, safeLimit, safeOffset],
+      [...params, safeLimit, safeOffset],
     );
     return {
       'summary': {
@@ -322,31 +338,51 @@ class HostDataService {
     int? division,
     int limit = 100,
     int offset = 0,
+    String? q,
   }) {
     final safeLimit = limit.clamp(1, 200);
     final safeOffset = offset < 0 ? 0 : offset;
-    final where = StringBuffer('workspace_id = ?');
+    final query = q?.trim() ?? '';
+    final where = StringBuffer('j.workspace_id = ?');
     final params = <Object?>[workspaceId];
     if (division != null) {
-      where.write(' AND division = ?');
+      where.write(' AND j.division = ?');
       params.add(division);
     }
+    if (query.isNotEmpty) {
+      final pattern = _likePattern(query);
+      where.write('''
+        AND (
+          j.reason LIKE ? ESCAPE '\\' COLLATE NOCASE
+          OR j.description LIKE ? ESCAPE '\\' COLLATE NOCASE
+          OR j.ref_type LIKE ? ESCAPE '\\' COLLATE NOCASE
+          OR fp.name LIKE ? ESCAPE '\\' COLLATE NOCASE
+          OR sp.name LIKE ? ESCAPE '\\' COLLATE NOCASE
+          OR CAST(j.amount AS TEXT) LIKE ? ESCAPE '\\'
+          OR CAST(j.entry_id AS TEXT) LIKE ? ESCAPE '\\'
+        )
+      ''');
+      params.addAll(List<Object?>.filled(7, pattern));
+    }
+    const from = '''
+      FROM wallet_journal_entries j
+      LEFT JOIN universe_names fp ON fp.id = j.first_party_id
+      LEFT JOIN universe_names sp ON sp.id = j.second_party_id
+    ''';
     final total =
         database.db
-                .select(
-                  'SELECT COUNT(*) AS c FROM wallet_journal_entries WHERE $where',
-                  params,
-                )
+                .select('SELECT COUNT(*) AS c $from WHERE $where', params)
                 .first['c']
             as int;
     final rows = database.db.select(
       '''
-      SELECT division, entry_id, date, ref_type, reason, description,
-             first_party_id, second_party_id, amount, balance, context_id,
-             context_id_type, tax, tax_receiver_id, synced_at
-      FROM wallet_journal_entries
+      SELECT j.division, j.entry_id, j.date, j.ref_type, j.reason,
+             j.description, j.first_party_id, j.second_party_id, j.amount,
+             j.balance, j.context_id, j.context_id_type, j.tax,
+             j.tax_receiver_id, j.synced_at
+      $from
       WHERE $where
-      ORDER BY date DESC, entry_id DESC
+      ORDER BY j.date DESC, j.entry_id DESC
       LIMIT ? OFFSET ?
       ''',
       [...params, safeLimit, safeOffset],
@@ -392,21 +428,41 @@ class HostDataService {
     int? division,
     int limit = 100,
     int offset = 0,
+    String? q,
   }) {
     final safeLimit = limit.clamp(1, 200);
     final safeOffset = offset < 0 ? 0 : offset;
+    final query = q?.trim() ?? '';
     final where = StringBuffer('t.workspace_id = ?');
     final params = <Object?>[workspaceId];
     if (division != null) {
       where.write(' AND t.division = ?');
       params.add(division);
     }
+    if (query.isNotEmpty) {
+      final pattern = _likePattern(query);
+      where.write('''
+        AND (
+          tn.name LIKE ? ESCAPE '\\' COLLATE NOCASE
+          OR cn.name LIKE ? ESCAPE '\\' COLLATE NOCASE
+          OR ln.name LIKE ? ESCAPE '\\' COLLATE NOCASE
+          OR CAST(t.transaction_id AS TEXT) LIKE ? ESCAPE '\\'
+          OR CAST(t.type_id AS TEXT) LIKE ? ESCAPE '\\'
+          OR CAST(t.client_id AS TEXT) LIKE ? ESCAPE '\\'
+        )
+      ''');
+      params.addAll(List<Object?>.filled(6, pattern));
+    }
+    const from = '''
+      FROM wallet_transactions t
+      LEFT JOIN universe_names tn ON tn.id = t.type_id
+      LEFT JOIN universe_names ln ON ln.id = t.location_id
+      LEFT JOIN universe_names cn ON cn.id = t.client_id
+    ''';
     final total =
-        database.db.select('''
-                  SELECT COUNT(*) AS c
-                  FROM wallet_transactions t
-                  WHERE $where
-                  ''', params).first['c']
+        database.db
+                .select('SELECT COUNT(*) AS c $from WHERE $where', params)
+                .first['c']
             as int;
     final rows = database.db.select(
       '''
@@ -415,10 +471,7 @@ class HostDataService {
              t.journal_ref_id, t.synced_at,
              tn.name AS type_name, ln.name AS location_name,
              cn.name AS client_name
-      FROM wallet_transactions t
-      LEFT JOIN universe_names tn ON tn.id = t.type_id
-      LEFT JOIN universe_names ln ON ln.id = t.location_id
-      LEFT JOIN universe_names cn ON cn.id = t.client_id
+      $from
       WHERE $where
       ORDER BY t.date DESC, t.transaction_id DESC
       LIMIT ? OFFSET ?
@@ -666,3 +719,11 @@ String? _moduleForResource(String resource) => switch (resource) {
   'structures' => 'structures',
   _ => null,
 };
+
+String _likePattern(String query) {
+  final escaped = query
+      .replaceAll('\\', '\\\\')
+      .replaceAll('%', '\\%')
+      .replaceAll('_', '\\_');
+  return '%$escaped%';
+}

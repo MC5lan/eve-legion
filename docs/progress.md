@@ -34,14 +34,19 @@
   - 新增 10 个 Mock HTTP 客户端测试（登录、401 refresh 重试、错误码、健康检查、工作区管理调用、资产名称字段解析、Title/分栏解析、钱包流水分栏/分页解析、钱包交易解析、告警解析）。
 - Flutter 客户端（`apps/mobile`）
   - 启动时由 `AppServices` 启动本地嵌入主机 isolate（SQLite + 加密的 EVE token），读取会话并进入应用；启动失败有独立错误页。
-  - 深空主题、实时星云/星点背景、玻璃卡片、动效与减少动效支持。
+  - 视觉：0.1.1 重做为克制的深色设计系统（纯色背景、扁平卡片、统一字号/圆角/按钮），移除星空动画与玻璃模糊。
   - 登录页（EVE PKCE，client id 缺失时给出构建提示）、工作区引导页（创建/邀请码）、底部 5 个 Tab：指挥舱、人员、物资、财务、我的。
   - EVE 登录与数据授权默认在 App 内 WebView 中打开 EVE 官方页面，外层为品牌外壳（顶栏、来源 host、加载进度、错误重试）；不向官方页面注入 CSS/JS，不读取或保存 EVE 密码。加载失败时错误页提供系统浏览器备用入口。
   - 指挥舱：角色/工作区、数据授权、管理员手动同步、同步状态、可见模块与例外摘要。存在告警时显示摘要卡和“查看系统告警”入口；告警页显示主机派生的紧急/提醒告警、燃油与同步失败详情，并可下拉刷新。
   - 人员：成员列表、加入/离开变动、按游戏角色门禁；有 `memberRoles` 权限时显示成员的游戏角色标签，有 `memberTitles` 权限时显示头衔标签（头衔名称按 `titles` 权限解析）。财务：钱包余额与合计，有 `divisions` 权限时显示钱包分栏名称；“钱包流水”页面支持分栏筛选、分页、金额方向/余额/签名原因；“市场交易”页面显示买卖方向、物品/地点/交易对象名称、数量、单价、总价与时间，同样支持分栏筛选和分页；两者按 `wallets` 权限门禁。物资：资产名称/位置/数量/分栏列表、分页加载、最近资产变动、按游戏角色门禁，机库分栏名称来自分栏数据。我的：身份、数据源列表/撤销、主机信息、刷新权限与退出。
   - 军团资料页：展示军团头衔定义及机库/钱包分栏名称，按 `titles`/`divisions` 权限显示。
   - 会话控制器覆盖登录、创建工作区、邀请码、切换工作区、单独 EVE 数据授权、手动同步、刷新与退出，以及中文错误映射。
-  - App 纯 Dart 测试 5 个：3 个认证测试（登录回调驱动 PKCE 换取 token、关闭登录取消、state 不匹配拒绝）和 2 个告警文案测试。
+  - 多语言：全界面中文/English 可即时切换并持久化（`lib/l10n/`，486+ 条中文模板与英文词典，变量占位符保持不变）；切换入口在“我的 → 语言”和登录页顶部。切换语言时重建根页面并保留当前 Tab。
+  - 真实图片：新增 `EveImage`/`EvePortrait`/`EveTypeIcon`，使用 EVE 官方图片 CDN（军团徽标、角色头像、物品/建筑图标，蓝图副本用 bpc），首次加载后缓存到应用目录，失败时回退到字母/图标占位；资产、成员、建筑、市场交易、资料、数据源与顶栏均已接入。
+  - 搜索：成员、建筑、告警、军团资料、工作区成员为即输即筛；资产、钱包流水、市场交易使用主机端 `q` 查询并支持分页搜索与 350ms 防抖。主机 `/assets`、`/wallet-journal`、`/wallet-transactions` 新增 `q` 参数（名称/描述/原因/交易对象/ID 模糊匹配，LIKE 特殊字符转义）。
+  - 指挥舱重做：真实钱包合计、资产估值、成员数、建筑数与燃料摘要、告警卡、同步状态、可见范围与快捷入口；成员页加头像/搜索/活跃筛选；资产页加真实图标、整合统计与估值卡；财务/我的页收紧层级，“我的”加入语言切换、真实头像与军团徽标。
+  - 资产名称解析修复：ESI `/universe/names/` 只接受 int32 ID；主机现在过滤超出范围的玩家建筑位置 ID（并缓存为未命中）后再分批请求，避免整批名称解析失败。
+  - App 纯 Dart 测试 7 个：3 个认证测试（登录回调驱动 PKCE 换取 token、关闭登录取消、state 不匹配拒绝）、2 个告警文案测试和 2 个中英文词典/切换测试。
   - 客户端源文件已通过 `dart analyze`；本机嵌入式主机 isolate 通过 Linux pure-Dart 冒烟启动，`/v1/health` 与本地 secret 校验通过。
 - 远程主机（SSH）
   - `RemoteHostProfile` 与安全存储：主机配置、App 生成的 Ed25519 私钥、每个远程主机的会话/上次工作区、当前主机选择。
@@ -54,8 +59,8 @@
   - 按 Flutter 3.50 模板生成 `apps/mobile/android` 与 `apps/mobile/ios`，应用 ID `com.evelegion.app`，iOS 使用 Swift Package Manager。
   - EVE 回调已登记为 `eveauthlegion://sso/callback`，Android Intent Filter 与 iOS URL Types 使用同一 scheme。AppConfig 默认内置已提供的公开 client id，可用 `EVE_CLIENT_ID`/`EVE_REDIRECT_URI` 覆盖；client secret 未写入仓库或客户端。
   - Android 添加 INTERNET、仅 localhost 允许明文；iOS 添加本地网络 ATS 例外与 Keychain entitlements（flutter_secure_storage）。
-  - Android launcher 名称 `EVE军团`，版本号来自 `0.1.0+1`。
-  - GitHub Actions（run 50789757721）已实际运行通过：Ubuntu 的主机分析/68 个测试/主机 AOT 编译、JDK 21 的 Android release APK 构建与 artifact 上传、macOS 的 iOS 无签名 release 构建全部成功。Android 构建同时把 APK/校验和发布到 `ci-apk` 分支。
+  - Android launcher 名称 `EVE军团`，版本号来自 `0.1.1+2`。
+  - GitHub Actions（run 50789757721，0.1.0 版本）已实际运行通过：Ubuntu 的主机分析/68 个测试/主机 AOT 编译、JDK 21 的 Android release APK 构建与 artifact 上传、macOS 的 iOS 无签名 release 构建全部成功。Android 构建同时把 APK/校验和发布到 `ci-apk` 分支。
   - 部署构建：`tooling/host/build-linux.sh` 改为把主机所需的纯 Dart 包复制到临时 workspace 后独立编译，不要求 Flutter SDK；脚本已在本机无 Flutter 环境下验证并生成的 AOT 主机通过 `/v1/health`。
 - 工具链：Dart SDK 3.14.4 安装于本机并以测试验证。
 
@@ -71,7 +76,7 @@ FLUTTER_ROOT=/root/tools/flutter /root/tools/dart-sdk/bin/dart run apps/mobile/t
 FLUTTER_ROOT=/root/tools/flutter /root/tools/dart-sdk/bin/dart run apps/mobile/tool/eve_public_smoke.dart
 ```
 
-当前 68 个测试通过（eve_core 30 + eve_host 23 + eve_client 10 + app 纯 Dart 5）；Flutter 客户端与所有 Dart 包 `dart analyze` 无问题；本地主机 isolate 冒烟、AOT 主机临时数据库实际启动（`/v1/health` 200、优雅退出、schema v9）与 SSH 密钥生成/OpenSSH 往返检查通过；本机 sshd 上的 SSH 隧道冒烟也通过（该冒烟需要临时启动 sshd，不随 `dart test` 自动运行）；Fuzzwork 真实价格源冒烟也通过；真实 EVE 授权端点、公共 ESI 名称接口与 JWKS 冒烟通过。GitHub Actions 已实际通过主机、Android release APK 和 iOS 无签名 release 构建；本机仍无法直接执行 Flutter。
+当前 71 个测试通过（eve_core 30 + eve_host 24 + eve_client 10 + app 纯 Dart 7）；Flutter 客户端与所有 Dart 包 `dart analyze` 无问题；本地主机 isolate 冒烟、AOT 主机临时数据库实际启动（`/v1/health` 200、优雅退出、schema v9）与 SSH 密钥生成/OpenSSH 往返检查通过；本机 sshd 上的 SSH 隧道冒烟也通过（该冒烟需要临时启动 sshd，不随 `dart test` 自动运行）；Fuzzwork 真实价格源冒烟也通过；真实 EVE 授权端点、公共 ESI 名称接口与 JWKS 冒烟通过。GitHub Actions 已实际通过主机、Android release APK 和 iOS 无签名 release 构建；本机仍无法直接执行 Flutter。
 
 ## 尚未完成（下一阶段）
 

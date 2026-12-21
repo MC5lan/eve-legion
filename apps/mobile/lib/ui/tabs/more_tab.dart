@@ -4,6 +4,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/config/app_config.dart';
 import '../../core/theme/app_theme.dart';
+import '../../l10n/l10n.dart';
+import '../../l10n/language_controller.dart';
 import '../../state/data_providers.dart';
 import '../../state/session_controller.dart';
 import '../screens/corp_directory_screen.dart';
@@ -11,6 +13,7 @@ import '../screens/host_manager_screen.dart';
 import '../screens/structures_screen.dart';
 import '../screens/workspace_admin_screen.dart';
 import '../widgets/atoms.dart';
+import '../widgets/eve_image.dart';
 import '../widgets/space_backdrop.dart';
 import '../workspace_actions.dart';
 
@@ -26,7 +29,7 @@ class MoreTab extends ConsumerWidget {
     final remote = services.activeRemoteProfile;
     if (workspace == null || profile == null) return const SizedBox.shrink();
 
-    var activeName = 'EVE 角色';
+    var activeName = tr('EVE 角色');
     for (final character in profile.characters) {
       if (character.characterId == workspace.activeCharacterId) {
         activeName = character.name;
@@ -42,71 +45,66 @@ class MoreTab extends ConsumerWidget {
       for (final character in profile.characters) {
         if (character.characterId == id) return character.name;
       }
-      return '角色 $id';
+      return trf('角色 {0}', [id]);
     }
 
+    final canDirectory =
+        workspace.canView('titles') || workspace.canView('divisions');
+    final language = ref.watch(appLanguageProvider);
+
     return ListView(
-      padding: const EdgeInsets.fromLTRB(20, 8, 20, 30),
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 28),
       children: [
-        const SectionLabel('PROFILE'),
-        const SizedBox(height: 7),
-        const Text(
-          '我的',
-          style: TextStyle(
-            fontSize: 25,
-            fontWeight: FontWeight.w700,
-            height: 1.2,
-          ),
-        ),
-        const SizedBox(height: 9),
-        const Text(
-          '当前身份、角色权限、数据源和主机状态。',
-          style: TextStyle(
+        Text(tr('我的'), style: Theme.of(context).textTheme.headlineSmall),
+        const SizedBox(height: 2),
+        Text(
+          tr('当前身份、角色权限、数据源和主机状态。'),
+          style: const TextStyle(
             color: AppColors.textMuted,
-            fontSize: 12.5,
-            height: 1.5,
+            fontSize: 12,
+            height: 1.45,
           ),
         ),
-        const SizedBox(height: 20),
+        const SizedBox(height: 14),
         GlassPanel(
-          glowColor: AppColors.secondary,
+          padding: const EdgeInsets.all(14),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Container(
-                width: 48,
-                height: 48,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: AppColors.secondary.withValues(alpha: 0.12),
-                  border: Border.all(
-                    color: AppColors.secondary.withValues(alpha: 0.35),
+              EvePortrait(
+                characterId: workspace.activeCharacterId,
+                size: 52,
+                fallback: Container(
+                  width: 52,
+                  height: 52,
+                  alignment: Alignment.center,
+                  decoration: const BoxDecoration(
+                    color: AppColors.surfaceHigh,
+                    shape: BoxShape.circle,
                   ),
-                ),
-                child: Text(
-                  activeName.isEmpty ? '?' : activeName[0].toUpperCase(),
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w800,
-                    fontSize: 18,
-                    color: AppColors.secondary,
+                  child: Text(
+                    activeName.isEmpty ? '?' : activeName[0].toUpperCase(),
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w700,
+                      fontSize: 18,
+                      color: AppColors.textMuted,
+                    ),
                   ),
                 ),
               ),
-              const SizedBox(width: 13),
+              const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
-                      '当前活跃角色',
-                      style: TextStyle(
+                    Text(
+                      tr('当前活跃角色'),
+                      style: const TextStyle(
                         color: AppColors.textMuted,
                         fontSize: 11,
-                        fontWeight: FontWeight.w600,
                       ),
                     ),
-                    const SizedBox(height: 4),
+                    const SizedBox(height: 2),
                     Text(
                       activeName,
                       style: const TextStyle(
@@ -114,23 +112,17 @@ class MoreTab extends ConsumerWidget {
                         fontWeight: FontWeight.w700,
                       ),
                     ),
-                    const SizedBox(height: 10),
+                    const SizedBox(height: 8),
                     Wrap(
-                      spacing: 7,
-                      runSpacing: 7,
+                      spacing: 6,
+                      runSpacing: 6,
                       children: [
                         if (workspace.isAdmin)
-                          const Pill(
-                            label: '工作区管理员',
-                            color: AppColors.secondary,
-                          ),
+                          Pill(label: tr('工作区管理员'), color: AppColors.secondary),
                         if (workspace.isCeo)
                           const Pill(label: 'CEO', color: AppColors.amber),
                         if (workspace.gameRoles.isEmpty)
-                          const Pill(
-                            label: '普通军团成员',
-                            color: AppColors.textMuted,
-                          )
+                          Pill(label: tr('普通军团成员'), color: AppColors.textMuted)
                         else
                           for (final role in workspace.gameRoles)
                             Pill(label: role),
@@ -142,203 +134,49 @@ class MoreTab extends ConsumerWidget {
             ],
           ),
         ),
-        const SizedBox(height: 14),
-        if (workspace.isAdmin) ...[
-          GlassPanel(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const Row(
-                  children: [
-                    Icon(
-                      Icons.manage_accounts_outlined,
-                      size: 18,
-                      color: AppColors.accent,
-                    ),
-                    SizedBox(width: 8),
-                    Text(
-                      '工作区管理',
-                      style: TextStyle(
-                        fontWeight: FontWeight.w700,
-                        fontSize: 14,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                const Text(
-                  '邀请管理员、管理成员与设置模块级例外授权。',
-                  style: TextStyle(
-                    color: AppColors.textMuted,
-                    fontSize: 12,
-                    height: 1.5,
-                  ),
-                ),
-                const SizedBox(height: 12),
-                SizedBox(
-                  width: double.infinity,
-                  child: OutlinedButton.icon(
-                    onPressed: room.busy
-                        ? null
-                        : () => Navigator.of(context).push(
-                            MaterialPageRoute<void>(
-                              builder: (_) => const WorkspaceAdminScreen(),
-                            ),
-                          ),
-                    icon: const Icon(Icons.group_add_outlined),
-                    label: const Text('成员、邀请与权限'),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 14),
-        ],
-        if (workspace.canView('titles') || workspace.canView('divisions')) ...[
-          GlassPanel(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const Row(
-                  children: [
-                    Icon(
-                      Icons.workspace_premium_outlined,
-                      size: 18,
-                      color: AppColors.accent,
-                    ),
-                    SizedBox(width: 8),
-                    Text(
-                      '军团资料',
-                      style: TextStyle(
-                        fontWeight: FontWeight.w700,
-                        fontSize: 14,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                const Text(
-                  '查看军团头衔定义，以及机库和钱包分栏名称。',
-                  style: TextStyle(
-                    color: AppColors.textMuted,
-                    fontSize: 12,
-                    height: 1.5,
-                  ),
-                ),
-                const SizedBox(height: 12),
-                SizedBox(
-                  width: double.infinity,
-                  child: OutlinedButton.icon(
-                    onPressed: room.busy
-                        ? null
-                        : () => Navigator.of(context).push(
-                            MaterialPageRoute<void>(
-                              builder: (_) => const CorpDirectoryScreen(),
-                            ),
-                          ),
-                    icon: const Icon(Icons.menu_book_outlined),
-                    label: const Text('头衔与分栏'),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 14),
-        ],
-        if (workspace.canView('structures')) ...[
-          GlassPanel(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const Row(
-                  children: [
-                    Icon(
-                      Icons.apartment_rounded,
-                      size: 18,
-                      color: AppColors.accent,
-                    ),
-                    SizedBox(width: 8),
-                    Text(
-                      '建筑与燃料',
-                      style: TextStyle(
-                        fontWeight: FontWeight.w700,
-                        fontSize: 14,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                const Text(
-                  '查看军团建筑、建筑状态以及燃料到期和预警。',
-                  style: TextStyle(
-                    color: AppColors.textMuted,
-                    fontSize: 12,
-                    height: 1.5,
-                  ),
-                ),
-                const SizedBox(height: 12),
-                SizedBox(
-                  width: double.infinity,
-                  child: OutlinedButton.icon(
-                    onPressed: room.busy
-                        ? null
-                        : () => Navigator.of(context).push(
-                            MaterialPageRoute<void>(
-                              builder: (_) => const StructuresScreen(),
-                            ),
-                          ),
-                    icon: const Icon(Icons.local_gas_station_outlined),
-                    label: const Text('查看建筑与燃料'),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 14),
-        ],
+        const SizedBox(height: 12),
         GlassPanel(
+          padding: const EdgeInsets.all(14),
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Row(
+              Row(
                 children: [
-                  Icon(
-                    Icons.apartment_rounded,
-                    size: 18,
-                    color: AppColors.accent,
+                  const Icon(
+                    Icons.translate_rounded,
+                    size: 17,
+                    color: AppColors.textMuted,
                   ),
-                  SizedBox(width: 8),
+                  const SizedBox(width: 8),
                   Text(
-                    '军团工作区',
-                    style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+                    tr('语言'),
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w600,
+                      fontSize: 14,
+                    ),
                   ),
                 ],
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 10),
               Row(
                 children: [
-                  TickerBadge(ticker: workspace.ticker, size: 38),
-                  const SizedBox(width: 12),
                   Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          workspace.corporationName,
-                          style: const TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                        const SizedBox(height: 3),
-                        Text(
-                          '${workspace.ticker} · ${workspace.name}',
-                          style: const TextStyle(
-                            color: AppColors.textMuted,
-                            fontSize: 11,
-                          ),
-                        ),
-                      ],
+                    child: _LanguageOption(
+                      label: '简体中文',
+                      selected: language == AppLanguage.zh,
+                      onTap: () => ref
+                          .read(appLanguageProvider.notifier)
+                          .setLanguage(AppLanguage.zh),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: _LanguageOption(
+                      label: 'English',
+                      selected: language == AppLanguage.en,
+                      onTap: () => ref
+                          .read(appLanguageProvider.notifier)
+                          .setLanguage(AppLanguage.en),
                     ),
                   ),
                 ],
@@ -346,63 +184,182 @@ class MoreTab extends ConsumerWidget {
             ],
           ),
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: 12),
         GlassPanel(
+          padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+          child: Row(
+            children: [
+              TickerBadge(
+                ticker: workspace.ticker,
+                corporationId: workspace.corporationId,
+                size: 38,
+              ),
+              const SizedBox(width: 11),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      workspace.corporationName,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      '${workspace.ticker} · ${workspace.name}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: AppColors.textMuted,
+                        fontSize: 11.5,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+        GlassPanel(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+          child: Column(
+            children: [
+              if (workspace.isAdmin)
+                _MenuRow(
+                  icon: Icons.manage_accounts_outlined,
+                  title: tr('工作区管理'),
+                  subtitle: tr('邀请管理员、管理成员与设置模块级例外授权。'),
+                  onTap: room.busy
+                      ? null
+                      : () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => const WorkspaceAdminScreen(),
+                          ),
+                        ),
+                ),
+              if (canDirectory)
+                _MenuRow(
+                  icon: Icons.workspace_premium_outlined,
+                  title: tr('军团资料'),
+                  subtitle: tr('查看军团头衔定义，以及机库和钱包分栏名称。'),
+                  onTap: room.busy
+                      ? null
+                      : () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => const CorpDirectoryScreen(),
+                          ),
+                        ),
+                ),
+              if (workspace.canView('structures'))
+                _MenuRow(
+                  icon: Icons.apartment_outlined,
+                  title: tr('建筑与燃料'),
+                  subtitle: tr('查看军团建筑、建筑状态以及燃料到期和预警。'),
+                  onTap: room.busy
+                      ? null
+                      : () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => const StructuresScreen(),
+                          ),
+                        ),
+                ),
+              _MenuRow(
+                icon: Icons.dns_outlined,
+                title: tr('主机管理'),
+                subtitle: remote != null ? tr('SSH 远程主机') : tr('本机嵌入主机'),
+                onTap: room.busy
+                    ? null
+                    : () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => const HostManagerScreen(),
+                        ),
+                      ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+        GlassPanel(
+          padding: const EdgeInsets.all(14),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Row(
+              Row(
                 children: [
-                  Icon(Icons.hub_outlined, size: 18, color: AppColors.accent),
-                  SizedBox(width: 8),
+                  const Icon(
+                    Icons.hub_outlined,
+                    size: 17,
+                    color: AppColors.textMuted,
+                  ),
+                  const SizedBox(width: 8),
                   Text(
-                    '数据源',
-                    style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+                    tr('数据源'),
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w600,
+                      fontSize: 14,
+                    ),
                   ),
                 ],
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 6),
               Text(
                 workspace.isAdmin
-                    ? '管理团队的 EVE 数据授权；授权 token 只保存在主机内核并加密存储。'
-                    : '数据源由工作区管理员维护；你也可以用自己的 EVE 角色授权数据。可见范围跟随游戏角色。',
+                    ? tr('管理团队的 EVE 数据授权；授权 token 只保存在主机内核并加密存储。')
+                    : tr('数据源由工作区管理员维护；你也可以用自己的 EVE 角色授权数据。可见范围跟随游戏角色。'),
                 style: const TextStyle(
                   color: AppColors.textMuted,
                   fontSize: 12,
-                  height: 1.55,
+                  height: 1.45,
                 ),
               ),
-              const SizedBox(height: 14),
-              SizedBox(
-                width: double.infinity,
-                child: FilledButton.icon(
-                  onPressed: room.busy
-                      ? null
-                      : () => authorizeWorkspaceData(context, ref),
-                  icon: const Icon(Icons.verified_user_outlined),
-                  label: const Text('授权 EVE 数据'),
-                ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: FilledButton.icon(
+                      onPressed: room.busy
+                          ? null
+                          : () => authorizeWorkspaceData(context, ref),
+                      icon: const Icon(Icons.verified_user_outlined, size: 17),
+                      label: Text(
+                        tr('授权 EVE 数据'),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ),
+                  if (workspace.isAdmin) ...[
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: room.busy
+                            ? null
+                            : () => syncWorkspaceNow(context, ref),
+                        icon: const Icon(Icons.cloud_sync_outlined, size: 17),
+                        label: Text(
+                          tr('立即同步'),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
               ),
               if (workspace.isAdmin) ...[
-                const SizedBox(height: 10),
-                SizedBox(
-                  width: double.infinity,
-                  child: OutlinedButton.icon(
-                    onPressed: room.busy
-                        ? null
-                        : () => syncWorkspaceNow(context, ref),
-                    icon: const Icon(Icons.cloud_sync_outlined),
-                    label: const Text('立即同步'),
-                  ),
-                ),
-                const SizedBox(height: 14),
+                const SizedBox(height: 8),
                 if (authzAsync != null)
                   authzAsync.when(
                     data: (authorizations) {
                       if (authorizations.isEmpty) {
-                        return const Text(
-                          '还没有数据源授权。',
-                          style: TextStyle(
+                        return Text(
+                          tr('还没有数据源授权。'),
+                          style: const TextStyle(
                             color: AppColors.textFaint,
                             fontSize: 11.5,
                           ),
@@ -410,6 +367,7 @@ class MoreTab extends ConsumerWidget {
                       }
                       return Column(
                         children: [
+                          const SizedBox(height: 4),
                           for (final auth in authorizations)
                             _AuthorizationRow(
                               authorization: auth,
@@ -424,116 +382,117 @@ class MoreTab extends ConsumerWidget {
                         ],
                       );
                     },
-                    loading: () => const LinearProgressIndicator(minHeight: 2),
-                    error: (error, stack) => const Text(
-                      '暂时无法读取数据源列表。',
-                      style: TextStyle(color: AppColors.danger, fontSize: 11.5),
+                    loading: () => const Padding(
+                      padding: EdgeInsets.only(top: 8),
+                      child: LinearProgressIndicator(minHeight: 2),
+                    ),
+                    error: (error, stack) => Text(
+                      tr('暂时无法读取数据源列表。'),
+                      style: const TextStyle(
+                        color: AppColors.danger,
+                        fontSize: 11.5,
+                      ),
                     ),
                   ),
               ],
             ],
           ),
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: 12),
         GlassPanel(
+          padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Row(
+              Row(
                 children: [
-                  Icon(Icons.dns_outlined, size: 18, color: AppColors.accent),
-                  SizedBox(width: 8),
+                  const Icon(
+                    Icons.dns_outlined,
+                    size: 17,
+                    color: AppColors.textMuted,
+                  ),
+                  const SizedBox(width: 8),
                   Text(
-                    '主机',
-                    style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+                    tr('主机'),
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w600,
+                      fontSize: 14,
+                    ),
                   ),
                 ],
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 6),
               if (remote != null) ...[
-                const _InfoRow(label: '运行位置', value: 'SSH 远程主机'),
-                _InfoRow(label: '主机名称', value: remote.displayName),
+                _InfoRow(label: tr('运行位置'), value: tr('SSH 远程主机')),
+                _InfoRow(label: tr('主机名称'), value: remote.displayName),
                 _InfoRow(
-                  label: 'SSH 连接',
+                  label: tr('SSH 连接'),
                   value: '${remote.username}@${remote.host}:${remote.sshPort}',
                 ),
                 _InfoRow(
-                  label: '转发目标',
+                  label: tr('转发目标'),
                   value: '127.0.0.1:${remote.remoteApiPort}',
                 ),
               ] else ...[
-                const _InfoRow(label: '运行位置', value: '本机嵌入主机'),
+                _InfoRow(label: tr('运行位置'), value: tr('本机嵌入主机')),
                 _InfoRow(
-                  label: '回环地址',
+                  label: tr('回环地址'),
                   value: '127.0.0.1:${services.localHostInfo.port}',
                 ),
               ],
               _InfoRow(
-                label: 'EVE 应用',
-                value: services.config.hasEveClientId ? '已配置' : '未配置',
+                label: tr('EVE 应用'),
+                value: services.config.hasEveClientId ? tr('已配置') : tr('未配置'),
               ),
-              const SizedBox(height: 6),
+              const SizedBox(height: 4),
               Text(
                 remote != null
-                    ? 'SSH 只提供连接隧道；EVE 登录、数据权限和同步仍由远程主机校验。退出登录只清除本机保存的远程会话。'
-                    : 'EVE 数据授权由主机内核加密保存；本机同步数据位于 App 沙盒。退出登录只清除会话，不删除本机工作区数据。',
+                    ? tr('SSH 只提供连接隧道；EVE 登录、数据权限和同步仍由远程主机校验。退出登录只清除本机保存的远程会话。')
+                    : tr(
+                        'EVE 数据授权由主机内核加密保存；本机同步数据位于 App 沙盒。退出登录只清除会话，不删除本机工作区数据。',
+                      ),
                 style: const TextStyle(
                   color: AppColors.textFaint,
-                  fontSize: 10.5,
-                  height: 1.55,
+                  fontSize: 11,
+                  height: 1.45,
                 ),
               ),
             ],
           ),
         ),
-        const SizedBox(height: 14),
-        SizedBox(
-          width: double.infinity,
-          child: OutlinedButton.icon(
-            onPressed: room.busy
-                ? null
-                : () => Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => const HostManagerScreen(),
-                    ),
-                  ),
-            icon: const Icon(Icons.dns_outlined),
-            label: const Text('主机管理'),
-          ),
-        ),
-        const SizedBox(height: 10),
-        SizedBox(
-          width: double.infinity,
-          child: OutlinedButton.icon(
-            onPressed: room.busy
-                ? null
-                : () => refreshSessionAndWorkspace(context, ref),
-            icon: const Icon(Icons.refresh_rounded),
-            label: const Text('刷新角色与权限'),
-          ),
-        ),
-        const SizedBox(height: 10),
-        SizedBox(
-          width: double.infinity,
-          child: OutlinedButton.icon(
-            style: OutlinedButton.styleFrom(
-              foregroundColor: AppColors.danger,
-              side: BorderSide(color: AppColors.danger.withValues(alpha: 0.35)),
+        const SizedBox(height: 12),
+        Row(
+          children: [
+            Expanded(
+              child: OutlinedButton.icon(
+                onPressed: room.busy
+                    ? null
+                    : () => refreshSessionAndWorkspace(context, ref),
+                icon: const Icon(Icons.refresh_rounded, size: 18),
+                label: Text(tr('刷新角色与权限')),
+              ),
             ),
-            onPressed: room.busy ? null : () => _logout(context, ref),
-            icon: const Icon(Icons.logout_rounded),
-            label: const Text('退出登录'),
-          ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: AppColors.danger,
+                  side: BorderSide(
+                    color: AppColors.danger.withValues(alpha: 0.35),
+                  ),
+                ),
+                onPressed: room.busy ? null : () => _logout(context, ref),
+                icon: const Icon(Icons.logout_rounded, size: 18),
+                label: Text(tr('退出登录')),
+              ),
+            ),
+          ],
         ),
-        const SizedBox(height: 24),
-        const Text(
+        const SizedBox(height: 18),
+        Text(
           'EVE Legion ${AppConfig.appVersion}',
           textAlign: TextAlign.center,
-          style: TextStyle(
-            color: AppColors.textFaint,
-            fontSize: 10,
-            letterSpacing: 0.8,
-          ),
+          style: const TextStyle(color: AppColors.textFaint, fontSize: 11),
         ),
       ],
     );
@@ -548,16 +507,16 @@ class MoreTab extends ConsumerWidget {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('撤销数据源？'),
-        content: Text('撤销 $name 的 EVE 数据授权后，主机将不能再使用这个角色同步军团数据。'),
+        title: Text(tr('撤销数据源？')),
+        content: Text(trf('撤销 {0} 的 EVE 数据授权后，主机将不能再使用这个角色同步军团数据。', [name])),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('取消'),
+            child: Text(tr('取消')),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('撤销'),
+            child: Text(tr('撤销')),
           ),
         ],
       ),
@@ -577,7 +536,7 @@ class MoreTab extends ConsumerWidget {
       ref.invalidate(authorizationsProvider);
       ref.invalidate(syncStatusProvider);
       ScaffoldMessenger.of(context)
-          .showSnackBar(const SnackBar(content: Text('数据源授权已撤销。')));
+          .showSnackBar(SnackBar(content: Text(tr('数据源授权已撤销。'))));
     } on HostApiException catch (error) {
       if (!context.mounted) return;
       ScaffoldMessenger.of(context)
@@ -590,26 +549,146 @@ class MoreTab extends ConsumerWidget {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('退出登录？'),
+        title: Text(tr('退出登录？')),
         content: Text(
           remoteActive
-              ? '将清除本机保存的远程会话；远程主机上的工作区、数据和同步任务不受影响。'
-              : '将清除当前主机会话，但保留本机工作区和同步数据。',
+              ? tr('将清除本机保存的远程会话；远程主机上的工作区、数据和同步任务不受影响。')
+              : tr('将清除当前主机会话，但保留本机工作区和同步数据。'),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('取消'),
+            child: Text(tr('取消')),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('退出'),
+            child: Text(tr('退出')),
           ),
         ],
       ),
     );
     if (confirmed != true || !context.mounted) return;
     await ref.read(sessionControllerProvider.notifier).logout();
+  }
+}
+
+class _LanguageOption extends StatelessWidget {
+  const _LanguageOption({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: selected
+          ? AppColors.accent.withValues(alpha: 0.16)
+          : AppColors.surfaceLow,
+      borderRadius: BorderRadius.circular(10),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(10),
+        child: Container(
+          height: 40,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(
+              color: selected
+                  ? AppColors.accent.withValues(alpha: 0.6)
+                  : AppColors.line,
+            ),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (selected) ...[
+                const Icon(
+                  Icons.check_rounded,
+                  size: 16,
+                  color: AppColors.accent,
+                ),
+                const SizedBox(width: 5),
+              ],
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 13.5,
+                  fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                  color: selected ? AppColors.accent : AppColors.textMuted,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _MenuRow extends StatelessWidget {
+  const _MenuRow({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 11),
+        child: Row(
+          children: [
+            Icon(icon, size: 19, color: AppColors.textMuted),
+            const SizedBox(width: 11),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: const TextStyle(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    subtitle,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: AppColors.textMuted,
+                      fontSize: 11.5,
+                      height: 1.35,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 6),
+            const Icon(
+              Icons.chevron_right_rounded,
+              size: 19,
+              color: AppColors.textFaint,
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }
 
@@ -627,13 +706,17 @@ class _AuthorizationRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 6),
+      padding: const EdgeInsets.symmetric(vertical: 5),
       child: Row(
         children: [
-          const Icon(
-            Icons.verified_rounded,
-            size: 16,
-            color: AppColors.success,
+          EvePortrait(
+            characterId: authorization.characterId,
+            size: 28,
+            fallback: const Icon(
+              Icons.verified_rounded,
+              size: 16,
+              color: AppColors.success,
+            ),
           ),
           const SizedBox(width: 8),
           Expanded(
@@ -642,17 +725,22 @@ class _AuthorizationRow extends StatelessWidget {
               children: [
                 Text(
                   characterName,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
                     fontSize: 12.5,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
-                const SizedBox(height: 2),
+                const SizedBox(height: 1),
                 Text(
-                  '${authorization.scopes.length} 个数据权限 · ${authorization.status}',
+                  trf('{0} 个数据权限 · {1}', [
+                    authorization.scopes.length,
+                    authorization.status,
+                  ]),
                   style: const TextStyle(
                     color: AppColors.textFaint,
-                    fontSize: 10.5,
+                    fontSize: 11,
                   ),
                 ),
               ],
@@ -663,7 +751,7 @@ class _AuthorizationRow extends StatelessWidget {
             onPressed: onRevoke,
             icon: const Icon(Icons.delete_outline_rounded, size: 18),
             color: AppColors.textMuted,
-            tooltip: '撤销',
+            tooltip: tr('撤销'),
           ),
         ],
       ),
@@ -680,7 +768,7 @@ class _InfoRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 5),
+      padding: const EdgeInsets.symmetric(vertical: 4),
       child: Row(
         children: [
           Expanded(
@@ -689,10 +777,14 @@ class _InfoRow extends StatelessWidget {
               style: const TextStyle(color: AppColors.textMuted, fontSize: 12),
             ),
           ),
-          Text(
-            value,
-            textAlign: TextAlign.right,
-            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+          Flexible(
+            child: Text(
+              value,
+              textAlign: TextAlign.right,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500),
+            ),
           ),
         ],
       ),

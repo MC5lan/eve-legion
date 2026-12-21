@@ -9,8 +9,10 @@ import '../../core/utils/format.dart';
 import '../../state/data_providers.dart';
 import '../../state/session_controller.dart';
 import '../widgets/atoms.dart';
+import '../widgets/eve_image.dart';
 import '../widgets/module_locked.dart';
 import '../widgets/space_backdrop.dart';
+import '../../l10n/l10n.dart';
 
 /// Corporation market transactions, filtered by wallet division.
 ///
@@ -28,6 +30,10 @@ class _WalletTransactionsScreenState
     extends ConsumerState<WalletTransactionsScreen> {
   static const _pageSize = 100;
 
+  final _searchController = TextEditingController();
+  Timer? _debounce;
+  String _query = '';
+
   String? _loadedWorkspaceId;
   int? _division;
   List<HostWalletTransaction> _items = <HostWalletTransaction>[];
@@ -42,12 +48,19 @@ class _WalletTransactionsScreenState
   bool get _hasMore => !_exhausted && _items.length < _total;
 
   @override
+  void dispose() {
+    _debounce?.cancel();
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final session = ref.watch(sessionControllerProvider);
     final workspace = session.workspace;
     if (workspace == null) return const SizedBox.shrink();
     if (!workspace.canView('wallets')) {
-      return ModuleLocked(title: '市场交易', roles: workspace.gameRoles);
+      return ModuleLocked(title: tr('市场交易'), roles: workspace.gameRoles);
     }
 
     final divisions =
@@ -93,22 +106,23 @@ class _WalletTransactionsScreenState
                         Row(
                           children: [
                             IconButton(
-                              tooltip: '返回',
+                              tooltip: tr('返回'),
+                              visualDensity: VisualDensity.compact,
                               onPressed: () => Navigator.of(context).maybePop(),
                               icon: const Icon(Icons.arrow_back_rounded),
                             ),
-                            const SizedBox(width: 4),
-                            const Expanded(
+                            const SizedBox(width: 2),
+                            Expanded(
                               child: Text(
-                                '市场交易',
-                                style: TextStyle(
-                                  fontSize: 24,
-                                  fontWeight: FontWeight.w700,
-                                ),
+                                tr('市场交易'),
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .headlineSmall,
                               ),
                             ),
                             IconButton(
-                              tooltip: '刷新',
+                              tooltip: tr('刷新'),
+                              visualDensity: VisualDensity.compact,
                               onPressed: _loading
                                   ? null
                                   : () => unawaited(_reload()),
@@ -116,23 +130,28 @@ class _WalletTransactionsScreenState
                             ),
                           ],
                         ),
-                        const Padding(
-                          padding: EdgeInsets.fromLTRB(8, 0, 8, 14),
-                          child: Text(
-                            '军团钱包里的市场买卖记录，按钱包分栏筛选。首次同步回填最近 30 天，之后增量更新。',
-                            style: TextStyle(
-                              color: AppColors.textMuted,
-                              fontSize: 12.5,
-                              height: 1.5,
-                            ),
+                        const SizedBox(height: 2),
+                        Text(
+                          tr('军团钱包里的市场买卖记录，按钱包分栏筛选。首次同步回填最近 30 天，之后增量更新。'),
+                          style: const TextStyle(
+                            color: AppColors.textMuted,
+                            fontSize: 12,
+                            height: 1.45,
                           ),
                         ),
+                        const SizedBox(height: 12),
+                        AppSearchField(
+                          controller: _searchController,
+                          hintText: tr('搜索物品、交易对象、地点或 ID'),
+                          onChanged: _onSearchChanged,
+                        ),
+                        const SizedBox(height: 10),
                         SingleChildScrollView(
                           scrollDirection: Axis.horizontal,
                           child: Row(
                             children: [
                               FilterPill(
-                                label: '全部分栏',
+                                label: tr('全部分栏'),
                                 selected: _division == null,
                                 onTap: () => _selectDivision(null),
                               ),
@@ -141,7 +160,8 @@ class _WalletTransactionsScreenState
                                   padding: const EdgeInsets.only(left: 7),
                                   child: FilterPill(
                                     label:
-                                        walletNames[division] ?? '分栏 $division',
+                                        walletNames[division] ??
+                                        trf('分栏 {0}', [division]),
                                     selected: _division == division,
                                     onTap: () => _selectDivision(division),
                                   ),
@@ -153,17 +173,18 @@ class _WalletTransactionsScreenState
                           const SizedBox(height: 12),
                           Text(
                             _items.length < _total
-                                ? '共 $_total 笔 · 已加载 ${_items.length} 笔'
-                                : '共 $_total 笔',
+                                ? trf('共 {0} 笔 · 已加载 {1} 笔', [
+                                    _total,
+                                    _items.length,
+                                  ])
+                                : trf('共 {0} 笔', [_total]),
                             style: const TextStyle(
                               color: AppColors.textFaint,
                               fontSize: 10.5,
                             ),
                           ),
                         ],
-                        const SizedBox(height: 12),
-                        const SectionLabel('MARKET TRANSACTIONS'),
-                        const SizedBox(height: 8),
+                        const SizedBox(height: 10),
                       ],
                     ),
                   ),
@@ -190,8 +211,8 @@ class _WalletTransactionsScreenState
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const Text(
-                              '市场交易读取失败',
+                            Text(
+                              tr('市场交易读取失败'),
                               style: TextStyle(
                                 color: AppColors.danger,
                                 fontWeight: FontWeight.w700,
@@ -211,7 +232,7 @@ class _WalletTransactionsScreenState
                               onPressed: _loading
                                   ? null
                                   : () => unawaited(_reload()),
-                              child: const Text('重试'),
+                              child: Text(tr('重试')),
                             ),
                           ],
                         ),
@@ -219,18 +240,18 @@ class _WalletTransactionsScreenState
                     ),
                   )
                 else if (_items.isEmpty)
-                  const SliverToBoxAdapter(
+                  SliverToBoxAdapter(
                     child: Padding(
-                      padding: EdgeInsets.symmetric(horizontal: 16),
-                      child: GlassPanel(
-                        child: Text(
-                          '还没有同步到市场交易。拥有 Accountant / Junior Accountant 角色的数据源完成同步后，这里会显示最近 30 天的军团市场买卖记录。',
-                          style: TextStyle(
-                            color: AppColors.textMuted,
-                            fontSize: 12.5,
-                            height: 1.55,
-                          ),
-                        ),
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      child: EmptyState(
+                        icon: _query.trim().isNotEmpty
+                            ? Icons.search_off_rounded
+                            : Icons.sell_outlined,
+                        title: _query.trim().isNotEmpty
+                            ? tr('没有匹配的交易')
+                            : tr(
+                                '还没有同步到市场交易。拥有 Accountant / Junior Accountant 角色的数据源完成同步后，这里会显示最近 30 天的军团市场买卖记录。',
+                              ),
                       ),
                     ),
                   )
@@ -264,14 +285,14 @@ class _WalletTransactionsScreenState
                               width: double.infinity,
                               child: OutlinedButton(
                                 onPressed: () => unawaited(_loadMore()),
-                                child: const Text('加载更多'),
+                                child: Text(tr('加载更多')),
                               ),
                             )
                           else
-                            const Padding(
+                            Padding(
                               padding: EdgeInsets.symmetric(vertical: 8),
                               child: Text(
-                                '已显示全部交易',
+                                tr('已显示全部交易'),
                                 style: TextStyle(
                                   color: AppColors.textFaint,
                                   fontSize: 10.5,
@@ -288,6 +309,22 @@ class _WalletTransactionsScreenState
         ),
       ),
     );
+  }
+
+  void _onSearchChanged(String value) {
+    setState(() {
+      _query = value;
+      _items = [];
+      _total = 0;
+      _loading = true;
+      _loadingMore = false;
+      _exhausted = false;
+      _error = null;
+    });
+    _debounce?.cancel();
+    _debounce = Timer(const Duration(milliseconds: 350), () {
+      if (mounted) unawaited(_reload());
+    });
   }
 
   void _scheduleReload() {
@@ -317,6 +354,7 @@ class _WalletTransactionsScreenState
     final workspace = ref.read(sessionControllerProvider).workspace;
     if (workspace == null || workspace.id != _loadedWorkspaceId) return;
     final division = _division;
+    final query = _query.trim();
     final serial = ++_serial;
     if (mounted) {
       setState(() {
@@ -333,11 +371,13 @@ class _WalletTransactionsScreenState
             workspace.id,
             division: division,
             limit: _pageSize,
+            q: query,
           );
       if (!mounted ||
           serial != _serial ||
           workspace.id != _loadedWorkspaceId ||
-          division != _division) {
+          division != _division ||
+          query != _query.trim()) {
         return;
       }
       setState(() {
@@ -352,7 +392,8 @@ class _WalletTransactionsScreenState
       if (!mounted ||
           serial != _serial ||
           workspace.id != _loadedWorkspaceId ||
-          division != _division) {
+          division != _division ||
+          query != _query.trim()) {
         return;
       }
       setState(() {
@@ -366,6 +407,7 @@ class _WalletTransactionsScreenState
   Future<void> _loadMore() async {
     final workspace = ref.read(sessionControllerProvider).workspace;
     final division = _division;
+    final query = _query.trim();
     if (workspace == null ||
         workspace.id != _loadedWorkspaceId ||
         _loading ||
@@ -388,8 +430,12 @@ class _WalletTransactionsScreenState
             division: division,
             limit: _pageSize,
             offset: _items.length,
+            q: query,
           );
-      if (!mounted || serial != _serial || workspace.id != _loadedWorkspaceId) {
+      if (!mounted ||
+          serial != _serial ||
+          workspace.id != _loadedWorkspaceId ||
+          query != _query.trim()) {
         return;
       }
       setState(() {
@@ -409,7 +455,7 @@ class _WalletTransactionsScreenState
 
   String _describeError(Object error) {
     if (error is HostApiException) return error.message;
-    return '市场交易读取失败，请稍后重试。';
+    return tr('市场交易读取失败，请稍后重试。');
   }
 
   void _showMessage(String message) {
@@ -433,37 +479,42 @@ class _TransactionCard extends StatelessWidget {
     final sideColor = isBuy ? AppColors.amber : AppColors.success;
     final typeName = transaction.typeName?.trim().isNotEmpty == true
         ? transaction.typeName!
-        : '物品 #${transaction.typeId}';
+        : trf('物品 #{0}', [transaction.typeId]);
     final locationName = transaction.locationName?.trim().isNotEmpty == true
         ? transaction.locationName!
-        : '地点 #${transaction.locationId}';
+        : trf('地点 #{0}', [transaction.locationId]);
     final clientName = transaction.clientName?.trim().isNotEmpty == true
         ? transaction.clientName!
-        : '交易对象 #${transaction.clientId}';
+        : trf('交易对象 #{0}', [transaction.clientId]);
     return GlassPanel(
-      radius: 16,
-      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+      padding: const EdgeInsets.fromLTRB(10, 10, 12, 10),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Container(
-                width: 34,
-                height: 34,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: sideColor.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(11),
-                ),
-                child: Icon(
-                  isBuy ? Icons.add_shopping_cart_rounded : Icons.sell_outlined,
-                  color: sideColor,
-                  size: 17,
+              EveTypeIcon(
+                typeId: transaction.typeId,
+                size: 38,
+                fallback: Container(
+                  width: 38,
+                  height: 38,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: AppColors.surfaceHigh,
+                    borderRadius: BorderRadius.circular(9),
+                  ),
+                  child: Icon(
+                    isBuy
+                        ? Icons.add_shopping_cart_rounded
+                        : Icons.sell_outlined,
+                    color: sideColor,
+                    size: 17,
+                  ),
                 ),
               ),
-              const SizedBox(width: 10),
+              const SizedBox(width: 9),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -477,7 +528,11 @@ class _TransactionCard extends StatelessWidget {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      '${isBuy ? '买入' : '卖出'} · ${walletName ?? '分栏 ${transaction.division}'} · ${transaction.quantity} 件',
+                      trf('{0} · {1} · {2} 件', [
+                        isBuy ? tr('买入') : tr('卖出'),
+                        walletName ?? trf('分栏 {0}', [transaction.division]),
+                        transaction.quantity,
+                      ]),
                       style: const TextStyle(
                         color: AppColors.textMuted,
                         fontSize: 10.5,
@@ -504,7 +559,7 @@ class _TransactionCard extends StatelessWidget {
                   ),
                   const SizedBox(height: 3),
                   Text(
-                    '${formatIsk(transaction.unitPrice)} / 件',
+                    trf('{0} / 件', [formatIsk(transaction.unitPrice)]),
                     style: const TextStyle(
                       color: AppColors.textFaint,
                       fontSize: 10,
@@ -556,7 +611,7 @@ class _TransactionCard extends StatelessWidget {
           ),
           const SizedBox(height: 5),
           Text(
-            '交易时间 ${formatDateTime(transaction.date)}',
+            trf('交易时间 {0}', [formatDateTime(transaction.date)]),
             style: const TextStyle(color: AppColors.textFaint, fontSize: 10),
           ),
         ],

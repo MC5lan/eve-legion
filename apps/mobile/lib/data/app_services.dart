@@ -17,6 +17,7 @@ import 'remote_host_profile.dart';
 import 'remote_host_store.dart';
 import 'ssh_host_connection.dart';
 import 'ssh_key_tools.dart';
+import '../l10n/l10n.dart';
 
 class HostSwitchResult {
   const HostSwitchResult({required this.profile, required this.workspace});
@@ -81,7 +82,7 @@ class AppServices {
       List<RemoteHostProfile>.unmodifiable(_remoteProfiles);
 
   String get activeHostId => _activeRemote?.id ?? 'local';
-  String get activeHostLabel => _activeRemote?.displayName ?? '本机主机';
+  String get activeHostLabel => _activeRemote?.displayName ?? tr('本机主机');
 
   String get _workspaceStorageKey => _activeRemote == null
       ? SecretKeys.selectedWorkspace
@@ -150,7 +151,7 @@ class AppServices {
         await _remoteStore.writeSelectedRemoteHost(selected.id);
         return;
       } on Object {
-        _startupMessage = '无法连接远程主机“${selected.displayName}”，已切回本机主机。';
+        _startupMessage = trf('无法连接远程主机“{0}”，已切回本机主机。', [selected.displayName]);
       }
     }
     final opened = await _openLocal();
@@ -189,7 +190,7 @@ class AppServices {
   Future<HostSwitchResult> activateRemoteHost(String profileId) async {
     final profile = _findRemoteProfile(profileId);
     if (profile == null) {
-      throw const SshConnectionException('远程主机配置不存在，请重新添加。');
+      throw SshConnectionException(tr('远程主机配置不存在，请重新添加。'));
     }
     final opened = await _openRemote(profile);
     _commit(opened);
@@ -204,11 +205,11 @@ class AppServices {
   Future<void> probeRemoteHost(String profileId) async {
     final profile = _findRemoteProfile(profileId);
     if (profile == null) {
-      throw const SshConnectionException('远程主机配置不存在，请重新添加。');
+      throw SshConnectionException(tr('远程主机配置不存在，请重新添加。'));
     }
     final privateKeyPem = await _remoteStore.readPrivateKey(profile.id);
     if (privateKeyPem == null || privateKeyPem.isEmpty) {
-      throw const SshConnectionException('该主机没有 SSH 私钥，请删除后重新添加。');
+      throw SshConnectionException(tr('该主机没有 SSH 私钥，请删除后重新添加。'));
     }
     final connection = await SshHostConnection.connect(
       profile: profile,
@@ -233,7 +234,7 @@ class AppServices {
   }) async {
     final profile = _findRemoteProfile(profileId);
     if (profile == null) {
-      throw const SshConnectionException('远程主机配置不存在，请重新添加。');
+      throw SshConnectionException(tr('远程主机配置不存在，请重新添加。'));
     }
     final updated = profile.withKnownHostKey(
       type: keyType,
@@ -251,11 +252,11 @@ class AppServices {
   }) async {
     final cleanHost = host.trim();
     final cleanUser = username.trim();
-    if (cleanHost.isEmpty) throw ArgumentError('主机地址不能为空');
-    if (cleanUser.isEmpty) throw ArgumentError('SSH 用户名不能为空');
-    if (sshPort < 1 || sshPort > 65535) throw ArgumentError('SSH 端口无效');
+    if (cleanHost.isEmpty) throw ArgumentError(tr('主机地址不能为空'));
+    if (cleanUser.isEmpty) throw ArgumentError(tr('SSH 用户名不能为空'));
+    if (sshPort < 1 || sshPort > 65535) throw ArgumentError(tr('SSH 端口无效'));
     if (remoteApiPort < 1 || remoteApiPort > 65535) {
-      throw ArgumentError('主机 API 端口无效');
+      throw ArgumentError(tr('主机 API 端口无效'));
     }
     final id = _randomId();
     final key = SshKeyTools.generateEd25519(
@@ -284,7 +285,7 @@ class AppServices {
 
   Future<void> deleteRemoteHostProfile(String id) async {
     if (_activeRemote?.id == id) {
-      throw const SshConnectionException('请先切回本机主机，再删除当前远程主机。');
+      throw SshConnectionException(tr('请先切回本机主机，再删除当前远程主机。'));
     }
     _remoteProfiles = await _remoteStore.delete(id);
     if (await _remoteStore.readSelectedRemoteHost() == id) {
@@ -331,7 +332,7 @@ class AppServices {
   Future<_OpenedHost> _openRemote(RemoteHostProfile profile) async {
     final privateKeyPem = await _remoteStore.readPrivateKey(profile.id);
     if (privateKeyPem == null || privateKeyPem.isEmpty) {
-      throw const SshConnectionException('该主机没有 SSH 私钥，请删除后重新添加。');
+      throw SshConnectionException(tr('该主机没有 SSH 私钥，请删除后重新添加。'));
     }
     final connection = await SshHostConnection.connect(
       profile: profile,

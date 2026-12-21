@@ -136,3 +136,15 @@ final assetEventsProvider = FutureProvider.autoDispose<List<HostAssetEvent>>((
   if (workspace == null || !workspace.canView('assets')) return const [];
   return _host(ref).assetEvents(workspace.id);
 });
+
+/// Minimal asset page used for dashboard/finance summary numbers. The item
+/// list itself stays unloaded.
+final assetSummaryProvider = FutureProvider.autoDispose<HostAssetPage?>((
+  ref,
+) async {
+  final workspace = ref.watch(
+    sessionControllerProvider.select((state) => state.workspace),
+  );
+  if (workspace == null || !workspace.canView('assets')) return null;
+  return _host(ref).assets(workspace.id, limit: 1);
+});

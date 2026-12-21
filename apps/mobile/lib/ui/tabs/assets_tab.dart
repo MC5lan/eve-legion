@@ -6,9 +6,11 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/format.dart';
+import '../../l10n/l10n.dart';
 import '../../state/data_providers.dart';
 import '../../state/session_controller.dart';
 import '../widgets/atoms.dart';
+import '../widgets/eve_image.dart';
 import '../widgets/module_locked.dart';
 import '../widgets/space_backdrop.dart';
 import '../workspace_actions.dart';
@@ -23,6 +25,9 @@ class AssetsTab extends ConsumerStatefulWidget {
 class _AssetsTabState extends ConsumerState<AssetsTab> {
   static const _pageSize = 100;
 
+  final _searchController = TextEditingController();
+  Timer? _debounce;
+
   WorkspaceAccess? _loadedWorkspace;
   List<HostAsset> _items = <HostAsset>[];
   HostAssetPage? _page;
@@ -31,10 +36,18 @@ class _AssetsTabState extends ConsumerState<AssetsTab> {
   bool _exhausted = false;
   bool _reloadScheduled = false;
   String? _error;
+  String _query = '';
   int _serial = 0;
 
   bool get _hasMore =>
       _page != null && !_exhausted && _items.length < (_page?.totalItems ?? 0);
+
+  @override
+  void dispose() {
+    _debounce?.cancel();
+    _searchController.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -42,7 +55,7 @@ class _AssetsTabState extends ConsumerState<AssetsTab> {
     final workspace = session.workspace;
     if (workspace == null) return const SizedBox.shrink();
     if (!workspace.canView('assets')) {
-      return ModuleLocked(title: '资产与物资', roles: workspace.gameRoles);
+      return ModuleLocked(title: tr('资产与物资'), roles: workspace.gameRoles);
     }
 
     final events =
@@ -77,9 +90,11 @@ class _AssetsTabState extends ConsumerState<AssetsTab> {
       _scheduleReload();
     }
 
-    final total = _page?.totalItems ?? 0;
+    final page = _page;
+    final total = page?.totalItems ?? 0;
     final showInitialSpinner = _loading && _items.isEmpty && _error == null;
-    final showEmpty = _page != null && total == 0 && _error == null;
+    final showEmpty = page != null && total == 0 && _error == null;
+    final searching = _query.trim().isNotEmpty;
 
     return RefreshIndicator(
       color: AppColors.accent,
@@ -87,45 +102,50 @@ class _AssetsTabState extends ConsumerState<AssetsTab> {
       onRefresh: _refresh,
       child: CustomScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
         slivers: [
           SliverPadding(
-            padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
+            padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
             sliver: SliverToBoxAdapter(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const SectionLabel('ASSETS'),
-                  const SizedBox(height: 7),
-                  const Text(
-                    '资产与物资',
-                    style: TextStyle(
-                      fontSize: 25,
-                      fontWeight: FontWeight.w700,
-                      height: 1.2,
-                    ),
-                  ),
-                  const SizedBox(height: 9),
-                  const Text(
-                    '军团资产快照，包含物品名称、位置、数量与分栏。名称来自主机缓存的 ESI 名称，估值来自 Fuzzwork Jita 聚合价。',
-                    style: TextStyle(
-                      color: AppColors.textMuted,
-                      fontSize: 12.5,
-                      height: 1.5,
-                    ),
-                  ),
-                  if (workspace.isAdmin) ...[
-                    const SizedBox(height: 8),
-                    Align(
-                      alignment: Alignment.centerRight,
-                      child: TextButton.icon(
-                        onPressed: _loading || session.busy
-                            ? null
-                            : () => syncWorkspaceNow(context, ref),
-                        icon: const Icon(Icons.cloud_sync_outlined, size: 17),
-                        label: const Text('同步资产'),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.center,
+                    children: [
+                      Expanded(
+                        child: Text(
+                          tr('资产与物资'),
+                          style: Theme.of(context).textTheme.headlineSmall,
+                        ),
                       ),
+                      if (workspace.isAdmin)
+                        TextButton.icon(
+                          onPressed: _loading || session.busy
+                              ? null
+                              : () => syncWorkspaceNow(context, ref),
+                          icon: const Icon(Icons.cloud_sync_outlined, size: 17),
+                          label: Text(tr('同步资产')),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    tr(
+                      '军团资产快照，包含物品名称、位置、数量与分栏。名称来自主机缓存的 ESI 名称，估值来自 Fuzzwork Jita 聚合价。',
                     ),
-                  ],
+                    style: const TextStyle(
+                      color: AppColors.textMuted,
+                      fontSize: 12,
+                      height: 1.45,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  AppSearchField(
+                    controller: _searchController,
+                    hintText: tr('搜索物品名称、位置或 ID'),
+                    onChanged: _onSearchChanged,
+                  ),
                   if (_loading && _items.isNotEmpty) ...[
                     const SizedBox(height: 8),
                     const LinearProgressIndicator(minHeight: 2),
@@ -134,108 +154,58 @@ class _AssetsTabState extends ConsumerState<AssetsTab> {
                     const SizedBox(height: 12),
                     _ErrorPanel(error: _error!, onRetry: _reload),
                   ],
-                  if (_page != null) ...[
+                  if (page != null) ...[
                     const SizedBox(height: 12),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: _AssetMetric(
-                            label: '资产条目',
-                            value: '${_page!.totalItems}',
-                            icon: Icons.inventory_2_outlined,
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: _AssetMetric(
-                            label: '类型',
-                            value: '${_page!.distinctTypes}',
-                            icon: Icons.category_outlined,
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: _AssetMetric(
-                            label: '位置',
-                            value: '${_page!.distinctLocations}',
-                            icon: Icons.place_outlined,
-                          ),
-                        ),
-                      ],
-                    ),
-                    if (_page!.totalItems > 0) ...[
-                      const SizedBox(height: 12),
-                      _ValuationPanel(page: _page!),
-                    ],
+                    _SummaryCard(page: page, searching: searching),
                   ],
-                  if (events.isNotEmpty) ...[
-                    const SizedBox(height: 16),
+                  if (events.isNotEmpty && !searching) ...[
+                    const SizedBox(height: 12),
                     GlassPanel(
-                      padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
+                      padding: const EdgeInsets.fromLTRB(14, 12, 14, 6),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Row(
-                            children: [
-                              Icon(
-                                Icons.timeline_rounded,
-                                size: 17,
-                                color: AppColors.accent,
-                              ),
-                              SizedBox(width: 8),
-                              Text(
-                                '最近资产变动',
-                                style: TextStyle(
-                                  fontWeight: FontWeight.w700,
-                                  fontSize: 14,
-                                ),
-                              ),
-                            ],
+                          Text(
+                            tr('最近资产变动'),
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w600,
+                              fontSize: 13.5,
+                            ),
                           ),
-                          const SizedBox(height: 4),
-                          for (final event in events.take(5))
+                          const SizedBox(height: 2),
+                          for (final event in events.take(3))
                             _AssetEventRow(event),
                         ],
                       ),
                     ),
                   ],
                   if (_items.isNotEmpty) ...[
-                    const SizedBox(height: 18),
+                    const SizedBox(height: 14),
                     Row(
                       children: [
                         Expanded(
                           child: Text(
-                            '显示 ${_items.length} / ${_page?.totalItems ?? _items.length} 条',
+                            trf('显示 {0} / {1} 条', [
+                              _items.length,
+                              page?.totalItems ?? _items.length,
+                            ]),
                             style: const TextStyle(
                               color: AppColors.textMuted,
                               fontSize: 12,
-                              fontWeight: FontWeight.w600,
+                              fontWeight: FontWeight.w500,
                             ),
                           ),
                         ),
-                        const Text(
-                          '按类型排序',
-                          style: TextStyle(
+                        Text(
+                          tr('按类型排序'),
+                          style: const TextStyle(
                             color: AppColors.textFaint,
-                            fontSize: 10.5,
+                            fontSize: 11,
                           ),
                         ),
                       ],
                     ),
                     const SizedBox(height: 8),
-                  ],
-                  if (showEmpty) ...[
-                    const SizedBox(height: 4),
-                    const GlassPanel(
-                      child: Text(
-                        '还没有同步到军团资产。授权数据后由主机同步；资产列表会显示物品名称、位置与数量。',
-                        style: TextStyle(
-                          color: AppColors.textMuted,
-                          fontSize: 12.5,
-                          height: 1.55,
-                        ),
-                      ),
-                    ),
                   ],
                 ],
               ),
@@ -246,9 +216,24 @@ class _AssetsTabState extends ConsumerState<AssetsTab> {
               hasScrollBody: false,
               child: Center(child: CircularProgressIndicator()),
             )
+          else if (showEmpty)
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 30),
+              sliver: SliverToBoxAdapter(
+                child: EmptyState(
+                  icon: searching
+                      ? Icons.search_off_rounded
+                      : Icons.inventory_2_outlined,
+                  title: searching ? tr('没有匹配的资产') : tr('还没有同步到军团资产'),
+                  message: searching
+                      ? null
+                      : tr('还没有同步到军团资产。授权数据后由主机同步；资产列表会显示物品名称、位置与数量。'),
+                ),
+              ),
+            )
           else if (_items.isNotEmpty)
             SliverPadding(
-              padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
               sliver: SliverList.builder(
                 itemCount: _items.length,
                 itemBuilder: (context, index) => Padding(
@@ -262,7 +247,7 @@ class _AssetsTabState extends ConsumerState<AssetsTab> {
             ),
           if (_items.isNotEmpty)
             SliverPadding(
-              padding: const EdgeInsets.fromLTRB(20, 4, 20, 30),
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 28),
               sliver: SliverToBoxAdapter(
                 child: Column(
                   children: [
@@ -281,15 +266,15 @@ class _AssetsTabState extends ConsumerState<AssetsTab> {
                         child: OutlinedButton.icon(
                           onPressed: _loading ? null : _loadMore,
                           icon: const Icon(Icons.expand_more_rounded, size: 19),
-                          label: const Text('加载更多资产'),
+                          label: Text(tr('加载更多资产')),
                         ),
                       )
                     else
-                      const Text(
-                        '已显示全部资产',
-                        style: TextStyle(
+                      Text(
+                        tr('已显示全部资产'),
+                        style: const TextStyle(
                           color: AppColors.textFaint,
-                          fontSize: 10.5,
+                          fontSize: 11,
                         ),
                       ),
                   ],
@@ -299,6 +284,14 @@ class _AssetsTabState extends ConsumerState<AssetsTab> {
         ],
       ),
     );
+  }
+
+  void _onSearchChanged(String value) {
+    setState(() => _query = value);
+    _debounce?.cancel();
+    _debounce = Timer(const Duration(milliseconds: 350), () {
+      if (mounted) unawaited(_reload(clearItems: true));
+    });
   }
 
   void _scheduleReload() {
@@ -315,22 +308,30 @@ class _AssetsTabState extends ConsumerState<AssetsTab> {
     await _reload();
   }
 
-  Future<void> _reload() async {
+  String get _effectiveQuery => _query.trim();
+
+  Future<void> _reload({bool clearItems = false}) async {
     final workspace = _loadedWorkspace;
     if (workspace == null) return;
     final serial = ++_serial;
+    final query = _effectiveQuery;
     if (mounted) {
       setState(() {
         _loading = true;
         _loadingMore = false;
         _error = null;
+        if (clearItems) {
+          _items = <HostAsset>[];
+          _page = null;
+          _exhausted = false;
+        }
       });
     }
     try {
       final page = await ref
           .read(appServicesProvider)
           .host
-          .assets(workspace.id, limit: _pageSize);
+          .assets(workspace.id, limit: _pageSize, q: query);
       if (!mounted ||
           serial != _serial ||
           !identical(_loadedWorkspace, workspace)) {
@@ -373,12 +374,18 @@ class _AssetsTabState extends ConsumerState<AssetsTab> {
       return;
     }
     final serial = _serial;
+    final query = _effectiveQuery;
     setState(() => _loadingMore = true);
     try {
       final next = await ref
           .read(appServicesProvider)
           .host
-          .assets(workspace.id, limit: _pageSize, offset: _items.length);
+          .assets(
+            workspace.id,
+            limit: _pageSize,
+            offset: _items.length,
+            q: query,
+          );
       if (!mounted ||
           serial != _serial ||
           !identical(_loadedWorkspace, workspace)) {
@@ -403,7 +410,7 @@ class _AssetsTabState extends ConsumerState<AssetsTab> {
 
   String _describeError(Object error) {
     if (error is HostApiException) return error.message;
-    return '资产读取失败，请稍后重试。';
+    return tr('资产读取失败，请稍后重试。');
   }
 
   void _showMessage(String message) {
@@ -415,102 +422,130 @@ class _AssetsTabState extends ConsumerState<AssetsTab> {
   }
 }
 
-class _ValuationPanel extends StatelessWidget {
-  const _ValuationPanel({required this.page});
+class _SummaryCard extends StatelessWidget {
+  const _SummaryCard({required this.page, required this.searching});
 
   final HostAssetPage page;
+  final bool searching;
 
   @override
   Widget build(BuildContext context) {
     final hasPrices = page.pricesFetchedAt != null && page.valuedItems > 0;
     return GlassPanel(
-      glowColor: AppColors.amber,
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Row(
+          Row(
             children: [
-              Icon(Icons.trending_up_rounded, size: 18, color: AppColors.amber),
-              SizedBox(width: 8),
-              Text(
-                '预估资产价值',
-                style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+              Expanded(
+                child: _Metric(label: tr('资产条目'), value: '${page.totalItems}'),
               ),
-              Spacer(),
-              Text(
-                'Jita 卖单最低价',
-                style: TextStyle(color: AppColors.textFaint, fontSize: 10),
+              Container(width: 1, height: 28, color: AppColors.line),
+              Expanded(
+                child: _Metric(label: tr('类型'), value: '${page.distinctTypes}'),
+              ),
+              Container(width: 1, height: 28, color: AppColors.line),
+              Expanded(
+                child: _Metric(
+                  label: tr('位置'),
+                  value: '${page.distinctLocations}',
+                ),
               ),
             ],
           ),
-          const SizedBox(height: 12),
-          Text(
-            hasPrices ? formatIsk(page.estimatedValue.toString()) : '—',
-            style: const TextStyle(
-              fontSize: 28,
-              fontWeight: FontWeight.w700,
-              letterSpacing: 0.2,
+          if (!searching && page.totalItems > 0) ...[
+            const Divider(height: 22),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        tr('预估资产价值'),
+                        style: const TextStyle(
+                          color: AppColors.textMuted,
+                          fontSize: 11.5,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        hasPrices
+                            ? formatIsk(page.estimatedValue.toString())
+                            : '—',
+                        style: const TextStyle(
+                          fontSize: 22,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.amber,
+                          letterSpacing: -0.2,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Pill(label: tr('Jita 卖单最低价'), color: AppColors.textFaint),
+              ],
             ),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            '已估值 ${page.valuedItems} / ${page.totalItems} 条'
-            '${page.unvaluedItems > 0 ? ' · ${page.unvaluedItems} 条暂无价格' : ''}',
-            style: const TextStyle(color: AppColors.textMuted, fontSize: 11.5),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            page.pricesFetchedAt == null
-                ? '尚未获取价格数据。'
-                : '价格更新于 ${formatRelative(page.pricesFetchedAt)}。蓝图拷贝按原物品类型估算，估值仅供参考。',
-            style: const TextStyle(
-              color: AppColors.textFaint,
-              fontSize: 10.5,
-              height: 1.5,
+            const SizedBox(height: 6),
+            Text(
+              trf('已估值 {0} / {1} 条{2}', [
+                page.valuedItems,
+                page.totalItems,
+                page.unvaluedItems > 0
+                    ? trf(' · {0} 条暂无价格', [page.unvaluedItems])
+                    : '',
+              ]),
+              style: const TextStyle(
+                color: AppColors.textMuted,
+                fontSize: 11.5,
+              ),
             ),
-          ),
+            const SizedBox(height: 2),
+            Text(
+              page.pricesFetchedAt == null
+                  ? tr('尚未获取价格数据。')
+                  : trf('价格更新于 {0}。蓝图拷贝按原物品类型估算，估值仅供参考。', [
+                      formatRelative(page.pricesFetchedAt),
+                    ]),
+              style: const TextStyle(
+                color: AppColors.textFaint,
+                fontSize: 11,
+                height: 1.4,
+              ),
+            ),
+          ],
         ],
       ),
     );
   }
 }
 
-class _AssetMetric extends StatelessWidget {
-  const _AssetMetric({
-    required this.label,
-    required this.value,
-    required this.icon,
-  });
+class _Metric extends StatelessWidget {
+  const _Metric({required this.label, required this.value});
 
   final String label;
   final String value;
-  final IconData icon;
 
   @override
   Widget build(BuildContext context) {
-    return GlassPanel(
-      padding: const EdgeInsets.fromLTRB(12, 14, 10, 14),
-      radius: 18,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(icon, size: 17, color: AppColors.accent),
-          const SizedBox(height: 12),
-          Text(
-            value,
-            style: const TextStyle(
-              fontSize: 22,
-              fontWeight: FontWeight.w700,
-              fontFeatures: [FontFeature.tabularFigures()],
-            ),
+    return Column(
+      children: [
+        Text(
+          value,
+          style: const TextStyle(
+            fontSize: 17,
+            fontWeight: FontWeight.w700,
+            fontFeatures: [FontFeature.tabularFigures()],
           ),
-          const SizedBox(height: 4),
-          Text(
-            label,
-            style: const TextStyle(color: AppColors.textMuted, fontSize: 10.5),
-          ),
-        ],
-      ),
+        ),
+        const SizedBox(height: 1),
+        Text(
+          label,
+          style: const TextStyle(color: AppColors.textMuted, fontSize: 11),
+        ),
+      ],
     );
   }
 }
@@ -523,32 +558,13 @@ class _ErrorPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GlassPanel(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text(
-            '资产读取失败',
-            style: TextStyle(
-              color: AppColors.danger,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            error,
-            style: const TextStyle(
-              color: AppColors.textMuted,
-              fontSize: 12.5,
-              height: 1.5,
-            ),
-          ),
-          const SizedBox(height: 8),
-          TextButton(
-            onPressed: () => unawaited(onRetry()),
-            child: const Text('重试'),
-          ),
-        ],
+    return EmptyState(
+      icon: Icons.error_outline_rounded,
+      title: tr('资产读取失败'),
+      message: error,
+      action: TextButton(
+        onPressed: () => unawaited(onRetry()),
+        child: Text(tr('重试')),
       ),
     );
   }
@@ -572,20 +588,22 @@ class _AssetEventRow extends StatelessWidget {
       _ => Icons.change_circle_outlined,
     };
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 8),
+      padding: const EdgeInsets.symmetric(vertical: 6),
       child: Row(
         children: [
-          Icon(icon, size: 17, color: color),
-          const SizedBox(width: 9),
+          Icon(icon, size: 16, color: color),
+          const SizedBox(width: 8),
           Expanded(
             child: Text(
-              '${event.typeName ?? (event.typeId == null ? '未知物品' : '类型 #${event.typeId}')} ${eventLabel(event.eventType)}',
+              '${event.typeName ?? (event.typeId == null ? tr('未知物品') : trf('类型 #{0}', [event.typeId]))} ${eventLabel(event.eventType)}',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               style: const TextStyle(fontSize: 12.5),
             ),
           ),
           Text(
             formatRelative(event.detectedAt),
-            style: const TextStyle(color: AppColors.textFaint, fontSize: 10.5),
+            style: const TextStyle(color: AppColors.textFaint, fontSize: 11),
           ),
         ],
       ),
@@ -603,115 +621,145 @@ class _AssetTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final typeName = asset.typeName?.isNotEmpty == true
         ? asset.typeName!
-        : '类型 #${asset.typeId}';
+        : trf('类型 #{0}', [asset.typeId]);
     final locationName = asset.locationName?.isNotEmpty == true
         ? asset.locationName!
         : _fallbackLocation(asset);
-    return GlassPanel(
-      radius: 18,
-      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            width: 42,
-            height: 42,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: AppColors.accent.withValues(alpha: 0.08),
-              borderRadius: BorderRadius.circular(13),
+    return Material(
+      color: AppColors.surface,
+      borderRadius: BorderRadius.circular(14),
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(10, 10, 12, 10),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: AppColors.line),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            EveTypeIcon(
+              typeId: asset.typeId,
+              size: 42,
+              isBlueprintCopy: asset.isBlueprintCopy == true,
+              fallback: Container(
+                width: 42,
+                height: 42,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: AppColors.surfaceHigh,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(
+                  _typeIcon(asset.typeCategory),
+                  color: AppColors.textMuted,
+                  size: 19,
+                ),
+              ),
             ),
-            child: Icon(
-              _typeIcon(asset.typeCategory),
-              color: AppColors.accent,
-              size: 20,
-            ),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(
-                      child: Text(
-                        typeName,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        child: Text(
+                          typeName,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: FontWeight.w600,
+                            height: 1.25,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        '×${asset.quantity}',
                         style: const TextStyle(
-                          fontSize: 13.5,
+                          color: AppColors.accent,
+                          fontSize: 12.5,
                           fontWeight: FontWeight.w600,
-                          height: 1.25,
+                          fontFeatures: [FontFeature.tabularFigures()],
                         ),
                       ),
-                    ),
-                    const SizedBox(width: 8),
-                    Text(
-                      '×${asset.quantity}',
-                      style: const TextStyle(
-                        color: AppColors.accent,
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w700,
-                        fontFeatures: [FontFeature.tabularFigures()],
+                    ],
+                  ),
+                  const SizedBox(height: 4),
+                  Row(
+                    children: [
+                      const Icon(
+                        Icons.place_outlined,
+                        size: 13,
+                        color: AppColors.textFaint,
                       ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 6),
-                Row(
-                  children: [
-                    const Icon(
-                      Icons.place_outlined,
-                      size: 13,
-                      color: AppColors.textFaint,
-                    ),
-                    const SizedBox(width: 4),
-                    Expanded(
-                      child: Text(
-                        locationName,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: AppColors.textMuted,
-                          fontSize: 11,
+                      const SizedBox(width: 3),
+                      Expanded(
+                        child: Text(
+                          locationName,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: AppColors.textMuted,
+                            fontSize: 11.5,
+                          ),
                         ),
                       ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 7),
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
-                  children: [
-                    Pill(
-                      label: _flagLabel(asset.locationFlag, hangarNames),
-                      color: AppColors.textMuted,
-                    ),
-                    if (asset.estimatedValue != null)
-                      Pill(
-                        label:
-                            '估值 ${formatIsk(asset.estimatedValue!.toString())}',
-                        color: AppColors.amber,
+                    ],
+                  ),
+                  const SizedBox(height: 3),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          _flagLabel(asset.locationFlag, hangarNames),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: AppColors.textFaint,
+                            fontSize: 11,
+                          ),
+                        ),
                       ),
-                    if (asset.isBlueprintCopy == true)
-                      const Pill(label: '蓝图拷贝', color: AppColors.amber),
-                    if (asset.isSingleton)
-                      const Pill(label: '唯一物品', color: AppColors.secondary),
+                      if (asset.estimatedValue != null)
+                        Text(
+                          trf('估值 {0}', [
+                            formatIsk(asset.estimatedValue!.toString()),
+                          ]),
+                          style: const TextStyle(
+                            color: AppColors.amber,
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                    ],
+                  ),
+                  if (asset.isBlueprintCopy == true || asset.isSingleton) ...[
+                    const SizedBox(height: 6),
+                    Wrap(
+                      spacing: 5,
+                      runSpacing: 5,
+                      children: [
+                        if (asset.isBlueprintCopy == true)
+                          Pill(label: tr('蓝图拷贝'), color: AppColors.amber),
+                        if (asset.isSingleton)
+                          Pill(label: tr('唯一物品'), color: AppColors.secondary),
+                      ],
+                    ),
                   ],
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
 
   static IconData _typeIcon(String? category) => switch (category) {
-    'type' => Icons.inventory_2_outlined,
     'station' => Icons.business_outlined,
     'structure' => Icons.apartment_outlined,
     'solar_system' => Icons.public_rounded,
@@ -720,11 +768,11 @@ class _AssetTile extends StatelessWidget {
 
   static String _fallbackLocation(HostAsset asset) {
     return switch (asset.locationCategory) {
-      'structure' => '建筑 #${asset.locationId}',
-      'station' => '空间站 #${asset.locationId}',
-      'solar_system' => '星系 #${asset.locationId}',
-      'item' => '物品位置 #${asset.locationId}',
-      _ => '位置 #${asset.locationId}',
+      'structure' => trf('建筑 #{0}', [asset.locationId]),
+      'station' => trf('空间站 #{0}', [asset.locationId]),
+      'solar_system' => trf('星系 #{0}', [asset.locationId]),
+      'item' => trf('物品位置 #{0}', [asset.locationId]),
+      _ => trf('位置 #{0}', [asset.locationId]),
     };
   }
 
@@ -734,7 +782,7 @@ class _AssetTile extends StatelessWidget {
       final division = int.tryParse(match.group(1)!);
       final name = division == null ? null : hangarNames[division];
       if (name != null) {
-        return '军团机库分栏 $division · $name';
+        return trf('军团机库分栏 {0} · {1}', [division, name]);
       }
     }
     return locationFlagLabel(flag);

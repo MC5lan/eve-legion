@@ -2,14 +2,15 @@ import 'package:eve_client/eve_client.dart';
 
 import 'format.dart';
 import 'structure_status.dart';
+import '../../l10n/l10n.dart';
 
 /// User-facing title for a host-derived alert.
 String alertTitle(HostAlert alert) {
   return switch (alert.kind) {
     'structure_fuel' => _fuelAlertTitle(alert),
-    'sync_error' => '数据同步失败：${resourceLabel(alert.resource ?? '')}',
-    'authorization_missing' => '尚未授权军团数据',
-    _ => '系统提醒',
+    'sync_error' => trf('数据同步失败：{0}', [resourceLabel(alert.resource ?? '')]),
+    'authorization_missing' => tr('尚未授权军团数据'),
+    _ => tr('系统提醒'),
   };
 }
 
@@ -20,7 +21,7 @@ String alertMessage(HostAlert alert) {
       final fuel = describeFuel(alert.fuelExpires);
       final name = alert.entityName?.trim().isNotEmpty == true
           ? alert.entityName!
-          : '建筑 #${alert.entityId ?? '?'}';
+          : trf('建筑 #{0}', [alert.entityId ?? '?']);
       final type = alert.typeName?.trim();
       final system = alert.systemName?.trim();
       final where = [
@@ -35,31 +36,31 @@ String alertMessage(HostAlert alert) {
       final label = resourceLabel(alert.resource ?? '');
       return message != null && message.isNotEmpty
           ? message
-          : '主机同步$label时失败，请管理员检查数据源。';
+          : trf('主机同步{0}时失败，请管理员检查数据源。', [label]);
     case 'authorization_missing':
-      return '管理员需要授权一个拥有军团数据权限的 EVE 角色，主机才能开始同步。';
+      return tr('管理员需要授权一个拥有军团数据权限的 EVE 角色，主机才能开始同步。');
     default:
       return alert.message?.trim().isNotEmpty == true
           ? alert.message!
-          : '请查看主机当前状态。';
+          : tr('请查看主机当前状态。');
   }
 }
 
 /// Optional timestamp for the alert card footer.
 String? alertTimestampLabel(HostAlert alert) {
   if (alert.kind == 'structure_fuel' && alert.fuelExpires != null) {
-    return '燃料到期 ${formatDateTime(alert.fuelExpires)}';
+    return trf('燃料到期 {0}', [formatDateTime(alert.fuelExpires)]);
   }
   final occurred = alert.occurredAt;
-  if (occurred != null) return '发生于 ${formatRelative(occurred)}';
+  if (occurred != null) return trf('发生于 {0}', [formatRelative(occurred)]);
   return null;
 }
 
 String _fuelAlertTitle(HostAlert alert) {
   return switch (describeFuel(alert.fuelExpires).severity) {
-    FuelSeverity.depleted => '建筑燃料已耗尽',
-    FuelSeverity.critical => '建筑燃料告急',
-    FuelSeverity.soon => '建筑燃料需要补充',
-    _ => '建筑燃料提醒',
+    FuelSeverity.depleted => tr('建筑燃料已耗尽'),
+    FuelSeverity.critical => tr('建筑燃料告急'),
+    FuelSeverity.soon => tr('建筑燃料需要补充'),
+    _ => tr('建筑燃料提醒'),
   };
 }

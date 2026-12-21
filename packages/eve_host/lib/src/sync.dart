@@ -1960,7 +1960,23 @@ class SyncService {
       final missing = needed.difference(cached).toList()..sort();
       if (missing.isEmpty) return;
 
-      final resolved = await _loadNameEntries(missing);
+      // The ESI names endpoint only accepts signed 32-bit integer ids. Asset
+      // locations inside player-owned structures (and a few other ids) exceed
+      // that range and make the whole batch fail with HTTP 400, which used to
+      // discard the names of every valid id in the same sync. Resolve the valid
+      // ids and cache out-of-range ids as unresolved misses instead.
+      const maxNameId = 2147483647;
+      final resolvable = [
+        for (final id in missing)
+          if (id > 0 && id <= maxNameId) id,
+      ];
+      final outOfRange = [
+        for (final id in missing)
+          if (id <= 0 || id > maxNameId) id,
+      ];
+      final resolved = resolvable.isEmpty
+          ? <int, _NameEntry>{}
+          : await _loadNameEntries(resolvable);
       if (resolved == null) return;
       final nowMs = epochMillis(_now().toUtc());
       database.db.execute('BEGIN IMMEDIATE');
@@ -1969,9 +1985,12 @@ class SyncService {
           'INSERT OR REPLACE INTO universe_names (id, name, category, resolved_at) VALUES (?, ?, ?, ?)',
         );
         try {
-          for (final id in missing) {
+          for (final id in resolvable) {
             final entry = resolved[id];
             insert.execute([id, entry?.name, entry?.category, nowMs]);
+          }
+          for (final id in outOfRange) {
+            insert.execute([id, null, null, nowMs]);
           }
         } finally {
           insert.dispose();

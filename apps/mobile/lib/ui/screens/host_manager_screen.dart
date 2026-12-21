@@ -9,6 +9,7 @@ import '../../data/ssh_host_connection.dart';
 import '../../state/session_controller.dart';
 import '../widgets/atoms.dart';
 import '../widgets/space_backdrop.dart';
+import '../../l10n/l10n.dart';
 
 class HostManagerScreen extends ConsumerStatefulWidget {
   const HostManagerScreen({super.key});
@@ -36,34 +37,29 @@ class _HostManagerScreenState extends ConsumerState<HostManagerScreen> {
               Row(
                 children: [
                   IconButton(
-                    tooltip: '返回',
+                    tooltip: tr('返回'),
+                    visualDensity: VisualDensity.compact,
                     onPressed: () => Navigator.of(context).maybePop(),
                     icon: const Icon(Icons.arrow_back_rounded),
                   ),
-                  const SizedBox(width: 4),
-                  const Expanded(
+                  const SizedBox(width: 2),
+                  Expanded(
                     child: Text(
-                      '主机',
-                      style: TextStyle(
-                        fontSize: 24,
-                        fontWeight: FontWeight.w700,
-                      ),
+                      tr('主机'),
+                      style: Theme.of(context).textTheme.headlineSmall,
                     ),
                   ),
                 ],
               ),
-              const SizedBox(height: 4),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 8),
-                child: Text(
-                  services.isRemoteActive
-                      ? '当前通过 SSH 隧道连接远程主机。'
-                      : '当前使用 App 内的本机主机，数据只保存在这台设备。',
-                  style: const TextStyle(
-                    color: AppColors.textMuted,
-                    fontSize: 12.5,
-                    height: 1.5,
-                  ),
+              const SizedBox(height: 2),
+              Text(
+                services.isRemoteActive
+                    ? tr('当前通过 SSH 隧道连接远程主机。')
+                    : tr('当前使用 App 内的本机主机，数据只保存在这台设备。'),
+                style: const TextStyle(
+                  color: AppColors.textMuted,
+                  fontSize: 12,
+                  height: 1.45,
                 ),
               ),
               const SizedBox(height: 20),
@@ -93,12 +89,12 @@ class _HostManagerScreenState extends ConsumerState<HostManagerScreen> {
                         ),
                       ),
                       const SizedBox(width: 12),
-                      const Expanded(
+                      Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              '本机嵌入主机',
+                              tr('本机嵌入主机'),
                               style: TextStyle(
                                 fontWeight: FontWeight.w700,
                                 fontSize: 15,
@@ -106,7 +102,7 @@ class _HostManagerScreenState extends ConsumerState<HostManagerScreen> {
                             ),
                             SizedBox(height: 3),
                             Text(
-                              '本机模式无需服务器；远程主机可共享给多个管理员。',
+                              tr('本机模式无需服务器；远程主机可共享给多个管理员。'),
                               style: TextStyle(
                                 color: AppColors.textMuted,
                                 fontSize: 11.5,
@@ -116,8 +112,8 @@ class _HostManagerScreenState extends ConsumerState<HostManagerScreen> {
                           ],
                         ),
                       ),
-                      const Pill(
-                        label: '当前',
+                      Pill(
+                        label: tr('当前'),
                         color: AppColors.accent,
                         icon: Icons.check_circle_outline_rounded,
                       ),
@@ -125,12 +121,12 @@ class _HostManagerScreenState extends ConsumerState<HostManagerScreen> {
                   ),
                 ),
               const SizedBox(height: 24),
-              const SectionLabel('REMOTE HOSTS'),
+              SectionLabel(tr('远程主机')),
               const SizedBox(height: 10),
               if (profiles.isEmpty)
-                const GlassPanel(
+                GlassPanel(
                   child: Text(
-                    '还没有远程主机。添加一台可 SSH 的 Linux 主机后，多个管理员可以共享同一个军团工作区。',
+                    tr('还没有远程主机。添加一台可 SSH 的 Linux 主机后，多个管理员可以共享同一个军团工作区。'),
                     style: TextStyle(
                       color: AppColors.textMuted,
                       fontSize: 12.5,
@@ -158,7 +154,7 @@ class _HostManagerScreenState extends ConsumerState<HostManagerScreen> {
                 child: FilledButton.icon(
                   onPressed: _busyId == null ? _addHost : null,
                   icon: const Icon(Icons.add_rounded),
-                  label: const Text('添加远程主机'),
+                  label: Text(tr('添加远程主机')),
                 ),
               ),
               const SizedBox(height: 18),
@@ -180,7 +176,9 @@ class _HostManagerScreenState extends ConsumerState<HostManagerScreen> {
     if (ok) {
       Navigator.of(context).maybePop();
     } else {
-      _showMessage(ref.read(sessionControllerProvider).error ?? '切回本机主机失败。');
+      _showMessage(
+        ref.read(sessionControllerProvider).error ?? tr('切回本机主机失败。'),
+      );
     }
     if (mounted) setState(() => _busyId = null);
   }
@@ -213,9 +211,9 @@ class _HostManagerScreenState extends ConsumerState<HostManagerScreen> {
         Navigator.of(context).maybePop();
         return;
       }
-      _showMessage(ref.read(sessionControllerProvider).error ?? '切换主机失败。');
+      _showMessage(ref.read(sessionControllerProvider).error ?? tr('切换主机失败。'));
     } on SshHostKeyMismatchException {
-      _showMessage('主机指纹与已保存的不一致，已拒绝连接。请核对服务器或重新添加主机。');
+      _showMessage(tr('主机指纹与已保存的不一致，已拒绝连接。请核对服务器或重新添加主机。'));
     } on SshConnectionException catch (error) {
       _showMessage(error.message);
     } on HostApiException catch (error) {
@@ -247,7 +245,7 @@ class _HostManagerScreenState extends ConsumerState<HostManagerScreen> {
       setState(() => _busyId = null);
       await _showPublicKey(profile, justCreated: true);
     } on ArgumentError catch (error) {
-      _showMessage(error.message?.toString() ?? '主机参数无效。');
+      _showMessage(error.message?.toString() ?? tr('主机参数无效。'));
     } finally {
       if (mounted && _busyId != null) setState(() => _busyId = null);
     }
@@ -258,18 +256,20 @@ class _HostManagerScreenState extends ConsumerState<HostManagerScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('删除主机配置？'),
+        title: Text(tr('删除主机配置？')),
         content: Text(
-          '将删除“${profile.displayName}”的连接配置、SSH 私钥和本机保存的远程会话。远程主机上的数据不会受影响。',
+          trf('将删除“{0}”的连接配置、SSH 私钥和本机保存的远程会话。远程主机上的数据不会受影响。', [
+            profile.displayName,
+          ]),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('取消'),
+            child: Text(tr('取消')),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('删除'),
+            child: Text(tr('删除')),
           ),
         ],
       ),
@@ -294,15 +294,17 @@ class _HostManagerScreenState extends ConsumerState<HostManagerScreen> {
     final result = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('确认主机指纹'),
+        title: Text(tr('确认主机指纹')),
         content: SingleChildScrollView(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('即将首次连接“${profile.displayName}”。请通过可信渠道与主机管理员核对下面的指纹。'),
+              Text(
+                trf('即将首次连接“{0}”。请通过可信渠道与主机管理员核对下面的指纹。', [profile.displayName]),
+              ),
               const SizedBox(height: 14),
-              const Text(
-                '密钥类型',
+              Text(
+                tr('密钥类型'),
                 style: TextStyle(
                   color: AppColors.textMuted,
                   fontSize: 11,
@@ -315,8 +317,8 @@ class _HostManagerScreenState extends ConsumerState<HostManagerScreen> {
                 style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
               ),
               const SizedBox(height: 10),
-              const Text(
-                'SHA256 指纹',
+              Text(
+                tr('SHA256 指纹'),
                 style: TextStyle(
                   color: AppColors.textMuted,
                   fontSize: 11,
@@ -329,8 +331,8 @@ class _HostManagerScreenState extends ConsumerState<HostManagerScreen> {
                 style: const TextStyle(fontFamily: 'monospace', fontSize: 12),
               ),
               const SizedBox(height: 12),
-              const Text(
-                '接受后，App 会固定这个指纹。之后若主机出示不同指纹，连接会被拒绝，以防中间人攻击。',
+              Text(
+                tr('接受后，App 会固定这个指纹。之后若主机出示不同指纹，连接会被拒绝，以防中间人攻击。'),
                 style: TextStyle(
                   color: AppColors.textMuted,
                   fontSize: 11.5,
@@ -343,11 +345,11 @@ class _HostManagerScreenState extends ConsumerState<HostManagerScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('取消'),
+            child: Text(tr('取消')),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('信任并继续'),
+            child: Text(tr('信任并继续')),
           ),
         ],
       ),
@@ -363,15 +365,15 @@ class _HostManagerScreenState extends ConsumerState<HostManagerScreen> {
     await showDialog<void>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: Text(justCreated ? '主机已添加' : '主机公钥'),
+        title: Text(justCreated ? tr('主机已添加') : tr('主机公钥')),
         content: SingleChildScrollView(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
                 justCreated
-                    ? '先把下面的公钥交给主机管理员，授权后再连接。'
-                    : '把下面的公钥交给主机管理员，替换或追加到授权列表。',
+                    ? tr('先把下面的公钥交给主机管理员，授权后再连接。')
+                    : tr('把下面的公钥交给主机管理员，替换或追加到授权列表。'),
               ),
               const SizedBox(height: 12),
               Container(
@@ -391,9 +393,10 @@ class _HostManagerScreenState extends ConsumerState<HostManagerScreen> {
                 ),
               ),
               const SizedBox(height: 12),
-              const SelectableText(
-                "在主机上运行 add-manager-key.sh '<上面的整行公钥>'，例如：\n"
-                "sudo bash tooling/host/add-manager-key.sh 'ssh-ed25519 AAAA...'",
+              SelectableText(
+                tr(
+                  '在主机上运行 add-manager-key.sh \'<上面的整行公钥>\'，例如：\nsudo bash tooling/host/add-manager-key.sh \'ssh-ed25519 AAAA...\'',
+                ),
                 style: TextStyle(
                   color: AppColors.textMuted,
                   fontSize: 11,
@@ -402,8 +405,12 @@ class _HostManagerScreenState extends ConsumerState<HostManagerScreen> {
               ),
               const SizedBox(height: 12),
               Text(
-                '主机地址：${profile.username}@${profile.host}:${profile.sshPort}\n'
-                '主机 API 端口：${profile.remoteApiPort}',
+                trf('主机地址：{0}@{1}:{2}\n主机 API 端口：{3}', [
+                  profile.username,
+                  profile.host,
+                  profile.sshPort,
+                  profile.remoteApiPort,
+                ]),
                 style: const TextStyle(
                   color: AppColors.textMuted,
                   fontSize: 11.5,
@@ -421,14 +428,14 @@ class _HostManagerScreenState extends ConsumerState<HostManagerScreen> {
               );
               if (dialogContext.mounted) {
                 Navigator.pop(dialogContext);
-                _showMessage('公钥已复制。');
+                _showMessage(tr('公钥已复制。'));
               }
             },
-            child: const Text('复制公钥'),
+            child: Text(tr('复制公钥')),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('完成'),
+            child: Text(tr('完成')),
           ),
         ],
       ),
@@ -503,8 +510,8 @@ class _ActiveRemotePanel extends StatelessWidget {
                   ],
                 ),
               ),
-              const Pill(
-                label: '当前',
+              Pill(
+                label: tr('当前'),
                 color: AppColors.accent,
                 icon: Icons.check_circle_outline_rounded,
               ),
@@ -522,15 +529,15 @@ class _ActiveRemotePanel extends StatelessWidget {
               Expanded(
                 child: Text(
                   profile.isTrusted
-                      ? '主机指纹已固定：${profile.knownHostKeyType ?? 'SSH'}'
-                      : '尚未固定主机指纹',
+                      ? trf('主机指纹已固定：{0}', [profile.knownHostKeyType ?? 'SSH'])
+                      : tr('尚未固定主机指纹'),
                   style: const TextStyle(
                     color: AppColors.textMuted,
                     fontSize: 11,
                   ),
                 ),
               ),
-              TextButton(onPressed: onShowKey, child: const Text('查看公钥')),
+              TextButton(onPressed: onShowKey, child: Text(tr('查看公钥'))),
             ],
           ),
           const SizedBox(height: 4),
@@ -545,7 +552,7 @@ class _ActiveRemotePanel extends StatelessWidget {
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
                   : const Icon(Icons.laptop_mac_rounded),
-              label: Text(busy ? '正在切回本机…' : '切回本机主机'),
+              label: Text(busy ? tr('正在切回本机…') : tr('切回本机主机')),
             ),
           ),
         ],
@@ -615,8 +622,8 @@ class _RemoteHostCard extends StatelessWidget {
                 ),
               ),
               if (active)
-                const Pill(
-                  label: '当前',
+                Pill(
+                  label: tr('当前'),
                   color: AppColors.accent,
                   icon: Icons.check_circle_outline_rounded,
                 ),
@@ -635,7 +642,7 @@ class _RemoteHostCard extends StatelessWidget {
               const SizedBox(width: 6),
               Expanded(
                 child: Text(
-                  profile.isTrusted ? '主机指纹已固定，连接时会校验' : '首次连接需要确认主机指纹',
+                  profile.isTrusted ? tr('主机指纹已固定，连接时会校验') : tr('首次连接需要确认主机指纹'),
                   style: const TextStyle(
                     color: AppColors.textMuted,
                     fontSize: 11,
@@ -644,14 +651,14 @@ class _RemoteHostCard extends StatelessWidget {
               ),
               IconButton(
                 visualDensity: VisualDensity.compact,
-                tooltip: '查看公钥',
+                tooltip: tr('查看公钥'),
                 onPressed: onShowKey,
                 icon: const Icon(Icons.key_outlined, size: 17),
                 color: AppColors.textMuted,
               ),
               IconButton(
                 visualDensity: VisualDensity.compact,
-                tooltip: '删除主机',
+                tooltip: tr('删除主机'),
                 onPressed: disabled || active ? null : onDelete,
                 icon: const Icon(Icons.delete_outline_rounded, size: 18),
                 color: AppColors.textMuted,
@@ -665,7 +672,7 @@ class _RemoteHostCard extends StatelessWidget {
                 ? OutlinedButton.icon(
                     onPressed: null,
                     icon: const Icon(Icons.check_rounded),
-                    label: const Text('正在使用这台主机'),
+                    label: Text(tr('正在使用这台主机')),
                   )
                 : FilledButton.icon(
                     onPressed: disabled ? null : onConnect,
@@ -676,7 +683,7 @@ class _RemoteHostCard extends StatelessWidget {
                             child: CircularProgressIndicator(strokeWidth: 2),
                           )
                         : const Icon(Icons.link_rounded),
-                    label: Text(busy ? '正在连接…' : '连接这台主机'),
+                    label: Text(busy ? tr('正在连接…') : tr('连接这台主机')),
                   ),
           ),
         ],
@@ -690,15 +697,16 @@ class _HostSecurityNote extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const Row(
+    return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Icon(Icons.info_outline_rounded, size: 15, color: AppColors.textFaint),
         SizedBox(width: 8),
         Expanded(
           child: Text(
-            'SSH 只负责打开隧道，不替代主机内的 EVE 登录与数据权限校验。远程主机必须配置与 App 相同的 EVE_CLIENT_ID。'
-            '主机管理员用 tooling/host/add-manager-key.sh 授权每个 App 生成的公钥。',
+            tr(
+              'SSH 只负责打开隧道，不替代主机内的 EVE 登录与数据权限校验。远程主机必须配置与 App 相同的 EVE_CLIENT_ID。主机管理员用 tooling/host/add-manager-key.sh 授权每个 App 生成的公钥。',
+            ),
             style: TextStyle(
               color: AppColors.textFaint,
               fontSize: 10.5,
@@ -755,7 +763,7 @@ class _AddHostDialogState extends State<_AddHostDialog> {
   String? _portValidator(String? value) {
     final port = int.tryParse(value?.trim() ?? '');
     if (port == null || port < 1 || port > 65535) {
-      return '请输入 1–65535 之间的端口';
+      return tr('请输入 1–65535 之间的端口');
     }
     return null;
   }
@@ -777,7 +785,7 @@ class _AddHostDialogState extends State<_AddHostDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: const Text('添加远程主机'),
+      title: Text(tr('添加远程主机')),
       content: SizedBox(
         width: double.maxFinite,
         child: Form(
@@ -787,8 +795,8 @@ class _AddHostDialogState extends State<_AddHostDialog> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
-                  'App 会生成一对新的 Ed25519 密钥。私钥只保存在系统安全存储中。',
+                Text(
+                  tr('App 会生成一对新的 Ed25519 密钥。私钥只保存在系统安全存储中。'),
                   style: TextStyle(
                     color: AppColors.textMuted,
                     fontSize: 11.5,
@@ -798,9 +806,9 @@ class _AddHostDialogState extends State<_AddHostDialog> {
                 const SizedBox(height: 14),
                 TextFormField(
                   controller: _label,
-                  decoration: const InputDecoration(
-                    labelText: '显示名称（可选）',
-                    hintText: '例如：军团主机',
+                  decoration: InputDecoration(
+                    labelText: tr('显示名称（可选）'),
+                    hintText: tr('例如：军团主机'),
                   ),
                 ),
                 const SizedBox(height: 10),
@@ -808,21 +816,22 @@ class _AddHostDialogState extends State<_AddHostDialog> {
                   controller: _host,
                   autocorrect: false,
                   enableSuggestions: false,
-                  decoration: const InputDecoration(
-                    labelText: 'SSH 地址',
-                    hintText: 'IP 或域名',
+                  decoration: InputDecoration(
+                    labelText: tr('SSH 地址'),
+                    hintText: tr('IP 或域名'),
                   ),
-                  validator: (value) =>
-                      value == null || value.trim().isEmpty ? '请输入主机地址' : null,
+                  validator: (value) => value == null || value.trim().isEmpty
+                      ? tr('请输入主机地址')
+                      : null,
                 ),
                 const SizedBox(height: 10),
                 TextFormField(
                   controller: _username,
                   autocorrect: false,
                   enableSuggestions: false,
-                  decoration: const InputDecoration(labelText: 'SSH 用户名'),
+                  decoration: InputDecoration(labelText: tr('SSH 用户名')),
                   validator: (value) => value == null || value.trim().isEmpty
-                      ? '请输入 SSH 用户名'
+                      ? tr('请输入 SSH 用户名')
                       : null,
                 ),
                 const SizedBox(height: 10),
@@ -832,7 +841,7 @@ class _AddHostDialogState extends State<_AddHostDialog> {
                       child: TextFormField(
                         controller: _sshPort,
                         keyboardType: TextInputType.number,
-                        decoration: const InputDecoration(labelText: 'SSH 端口'),
+                        decoration: InputDecoration(labelText: tr('SSH 端口')),
                         validator: _portValidator,
                       ),
                     ),
@@ -841,17 +850,15 @@ class _AddHostDialogState extends State<_AddHostDialog> {
                       child: TextFormField(
                         controller: _apiPort,
                         keyboardType: TextInputType.number,
-                        decoration: const InputDecoration(
-                          labelText: '主机 API 端口',
-                        ),
+                        decoration: InputDecoration(labelText: tr('主机 API 端口')),
                         validator: _portValidator,
                       ),
                     ),
                   ],
                 ),
                 const SizedBox(height: 12),
-                const Text(
-                  '主机 API 默认只监听 127.0.0.1:17321，经 SSH 隧道访问。',
+                Text(
+                  tr('主机 API 默认只监听 127.0.0.1:17321，经 SSH 隧道访问。'),
                   style: TextStyle(
                     color: AppColors.textFaint,
                     fontSize: 10.5,
@@ -866,9 +873,9 @@ class _AddHostDialogState extends State<_AddHostDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('取消'),
+          child: Text(tr('取消')),
         ),
-        FilledButton(onPressed: _submit, child: const Text('生成密钥并添加')),
+        FilledButton(onPressed: _submit, child: Text(tr('生成密钥并添加'))),
       ],
     );
   }

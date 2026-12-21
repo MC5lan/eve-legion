@@ -5,6 +5,8 @@ import 'package:material_ui/material_ui.dart';
 
 import 'core/navigation/app_navigator.dart';
 import 'core/theme/app_theme.dart';
+import 'l10n/l10n.dart';
+import 'l10n/language_controller.dart';
 import 'ui/screens/root_gate.dart';
 
 class EveLegionApp extends ConsumerWidget {
@@ -12,19 +14,21 @@ class EveLegionApp extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final language = ref.watch(appLanguageProvider);
+    L10n.current = language;
     return MaterialApp(
-      title: 'EVE 军团管理系统',
+      title: tr('EVE 军团管理系统'),
       navigatorKey: appNavigatorKey,
       debugShowCheckedModeBanner: false,
       theme: AppTheme.dark(),
       themeMode: ThemeMode.dark,
-      locale: const Locale('zh', 'CN'),
+      locale: localeForLanguage(language),
       supportedLocales: const [Locale('zh', 'CN'), Locale('en')],
       localizationsDelegates: const [
         GlobalMaterialLocalizations.delegate,
         GlobalWidgetsLocalizations.delegate,
       ],
-      home: const RootGate(),
+      home: KeyedSubtree(key: ValueKey(language.name), child: const RootGate()),
     );
   }
 }

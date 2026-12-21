@@ -5,6 +5,7 @@ import 'package:webview_flutter/webview_flutter.dart';
 
 import '../../core/theme/app_theme.dart';
 import '../widgets/space_backdrop.dart';
+import '../../l10n/l10n.dart';
 
 /// Branded in-app shell around EVE's official SSO page.
 ///
@@ -153,7 +154,7 @@ class _EveLoginWebViewScreenState extends State<EveLoginWebViewScreen> {
         setState(() {
           _fallbackRunning = false;
           _failed = true;
-          _errorMessage = '系统浏览器登录尚未完成。';
+          _errorMessage = tr('系统浏览器登录尚未完成。');
         });
       }
     } on Object catch (error) {
@@ -161,7 +162,7 @@ class _EveLoginWebViewScreenState extends State<EveLoginWebViewScreen> {
       setState(() {
         _fallbackRunning = false;
         _failed = true;
-        _errorMessage = '无法启动系统浏览器登录（${error.runtimeType}）。';
+        _errorMessage = trf('无法启动系统浏览器登录（{0}）。', [error.runtimeType]);
       });
     }
   }
@@ -171,14 +172,7 @@ class _EveLoginWebViewScreenState extends State<EveLoginWebViewScreen> {
     return Scaffold(
       backgroundColor: AppColors.voidSpace,
       body: Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [Color(0xFF02040A), Color(0xFF071122), Color(0xFF040812)],
-            stops: [0, 0.45, 1],
-          ),
-        ),
+        color: AppColors.voidSpace,
         child: SafeArea(
           child: Column(
             children: [
@@ -187,7 +181,7 @@ class _EveLoginWebViewScreenState extends State<EveLoginWebViewScreen> {
                 child: Row(
                   children: [
                     IconButton(
-                      tooltip: '关闭登录',
+                      tooltip: tr('关闭登录'),
                       onPressed: () => Navigator.of(context).maybePop(),
                       icon: const Icon(Icons.close_rounded),
                     ),
@@ -198,8 +192,8 @@ class _EveLoginWebViewScreenState extends State<EveLoginWebViewScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text(
-                            'EVE Legion 安全登录',
+                          Text(
+                            tr('EVE Legion 安全登录'),
                             style: TextStyle(
                               fontSize: 14,
                               fontWeight: FontWeight.w700,
@@ -226,8 +220,8 @@ class _EveLoginWebViewScreenState extends State<EveLoginWebViewScreen> {
                                 ),
                               ),
                               const SizedBox(width: 5),
-                              const Text(
-                                '· 官方页面',
+                              Text(
+                                tr('· 官方页面'),
                                 style: TextStyle(
                                   color: AppColors.textFaint,
                                   fontSize: 10.5,
@@ -239,7 +233,7 @@ class _EveLoginWebViewScreenState extends State<EveLoginWebViewScreen> {
                       ),
                     ),
                     IconButton(
-                      tooltip: '刷新登录页',
+                      tooltip: tr('刷新登录页'),
                       onPressed: _loading ? null : _retry,
                       icon: const Icon(Icons.refresh_rounded, size: 19),
                     ),
@@ -278,7 +272,7 @@ class _EveLoginWebViewScreenState extends State<EveLoginWebViewScreen> {
                           if (_loading) const _PageLoadingOverlay(),
                           if (_failed)
                             _ErrorOverlay(
-                              message: _errorMessage ?? '登录页面加载失败，请稍后重试。',
+                              message: _errorMessage ?? tr('登录页面加载失败，请稍后重试。'),
                               onRetry: _retry,
                               onSystemBrowser: _fallbackRunning
                                   ? null
@@ -290,7 +284,7 @@ class _EveLoginWebViewScreenState extends State<EveLoginWebViewScreen> {
                   ),
                 ),
               ),
-              const Padding(
+              Padding(
                 padding: EdgeInsets.fromLTRB(22, 2, 22, 12),
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -303,7 +297,9 @@ class _EveLoginWebViewScreenState extends State<EveLoginWebViewScreen> {
                     SizedBox(width: 7),
                     Expanded(
                       child: Text(
-                        '登录页面由 EVE Online 官方提供。EVE Legion 不会读取或保存你的 EVE 密码；只保存你授权后主机可使用的访问凭据。',
+                        tr(
+                          '登录页面由 EVE Online 官方提供。EVE Legion 不会读取或保存你的 EVE 密码；只保存你授权后主机可使用的访问凭据。',
+                        ),
                         style: TextStyle(
                           color: AppColors.textFaint,
                           fontSize: 10,
@@ -336,7 +332,7 @@ class _PageLoadingOverlay extends StatelessWidget {
             const CircularProgressIndicator(strokeWidth: 2.5),
             const SizedBox(height: 14),
             Text(
-              '正在打开 EVE 官方登录…',
+              tr('正在打开 EVE 官方登录…'),
               style: TextStyle(
                 color: Colors.grey.shade700,
                 fontSize: 12,
@@ -380,8 +376,8 @@ class _ErrorOverlay extends StatelessWidget {
                   size: 30,
                 ),
                 const SizedBox(height: 10),
-                const Text(
-                  '无法加载 EVE 登录页',
+                Text(
+                  tr('无法加载 EVE 登录页'),
                   textAlign: TextAlign.center,
                   style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
                 ),
@@ -399,14 +395,14 @@ class _ErrorOverlay extends StatelessWidget {
                 FilledButton.icon(
                   onPressed: () => unawaited(onRetry()),
                   icon: const Icon(Icons.refresh_rounded),
-                  label: const Text('重新加载'),
+                  label: Text(tr('重新加载')),
                 ),
                 if (onSystemBrowser != null) ...[
                   const SizedBox(height: 8),
                   OutlinedButton.icon(
                     onPressed: () => unawaited(onSystemBrowser!()),
                     icon: const Icon(Icons.open_in_browser_rounded),
-                    label: const Text('使用系统浏览器（备用）'),
+                    label: Text(tr('使用系统浏览器（备用）')),
                   ),
                 ],
               ],

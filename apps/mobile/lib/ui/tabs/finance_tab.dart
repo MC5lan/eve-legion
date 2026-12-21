@@ -10,6 +10,7 @@ import '../widgets/module_locked.dart';
 import '../screens/wallet_ledger_screen.dart';
 import '../screens/wallet_transactions_screen.dart';
 import '../widgets/space_backdrop.dart';
+import '../../l10n/l10n.dart';
 
 class FinanceTab extends ConsumerWidget {
   const FinanceTab({super.key});
@@ -21,7 +22,7 @@ class FinanceTab extends ConsumerWidget {
     );
     if (workspace == null) return const SizedBox.shrink();
     if (!workspace.canView('wallets')) {
-      return ModuleLocked(title: '财务', roles: workspace.gameRoles);
+      return ModuleLocked(title: tr('财务'), roles: workspace.gameRoles);
     }
 
     final walletsAsync = ref.watch(walletsProvider);
@@ -46,28 +47,21 @@ class FinanceTab extends ConsumerWidget {
       },
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.fromLTRB(20, 8, 20, 30),
+        padding: const EdgeInsets.fromLTRB(16, 10, 16, 28),
         children: [
-          const SectionLabel('FINANCE'),
-          const SizedBox(height: 7),
-          const Text(
-            '军团钱包',
-            style: TextStyle(
-              fontSize: 25,
-              fontWeight: FontWeight.w700,
-              height: 1.2,
+          Text(tr('军团钱包'), style: Theme.of(context).textTheme.headlineSmall),
+          const SizedBox(height: 2),
+          Text(
+            tr(
+              '余额、最近 30 天流水与市场交易来自 EVE 军团钱包分栏，只有拥有 Accountant / Junior Accountant 游戏角色的成员可见。',
             ),
-          ),
-          const SizedBox(height: 9),
-          const Text(
-            '余额、最近 30 天流水与市场交易来自 EVE 军团钱包分栏，只有拥有 Accountant / Junior Accountant 游戏角色的成员可见。',
-            style: TextStyle(
+            style: const TextStyle(
               color: AppColors.textMuted,
-              fontSize: 12.5,
-              height: 1.5,
+              fontSize: 12,
+              height: 1.45,
             ),
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 12),
           Row(
             children: [
               Expanded(
@@ -78,7 +72,7 @@ class FinanceTab extends ConsumerWidget {
                     ),
                   ),
                   icon: const Icon(Icons.receipt_long_outlined, size: 17),
-                  label: const Text('钱包流水'),
+                  label: Text(tr('钱包流水')),
                 ),
               ),
               const SizedBox(width: 10),
@@ -90,18 +84,18 @@ class FinanceTab extends ConsumerWidget {
                     ),
                   ),
                   icon: const Icon(Icons.sell_outlined, size: 17),
-                  label: const Text('市场交易'),
+                  label: Text(tr('市场交易')),
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 18),
+          const SizedBox(height: 14),
           walletsAsync.when(
             data: (wallets) {
               if (wallets.isEmpty) {
-                return const GlassPanel(
+                return GlassPanel(
                   child: Text(
-                    '还没有同步到钱包余额。授权军团数据并等待主机同步后，这里会出现分栏余额。',
+                    tr('还没有同步到钱包余额。授权军团数据并等待主机同步后，这里会出现分栏余额。'),
                     style: TextStyle(
                       color: AppColors.textMuted,
                       fontSize: 12.5,
@@ -125,7 +119,7 @@ class FinanceTab extends ConsumerWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Row(
+                        Row(
                           children: [
                             Icon(
                               Icons.account_balance_wallet_rounded,
@@ -134,7 +128,7 @@ class FinanceTab extends ConsumerWidget {
                             ),
                             SizedBox(width: 8),
                             Text(
-                              '军团钱包余额合计',
+                              tr('军团钱包余额合计'),
                               style: TextStyle(
                                 color: AppColors.textMuted,
                                 fontSize: 12,
@@ -143,18 +137,18 @@ class FinanceTab extends ConsumerWidget {
                             ),
                           ],
                         ),
-                        const SizedBox(height: 14),
+                        const SizedBox(height: 10),
                         Text(
                           formatIsk(total.toString()),
                           style: const TextStyle(
-                            fontSize: 30,
+                            fontSize: 28,
                             fontWeight: FontWeight.w700,
                             letterSpacing: 0.2,
                           ),
                         ),
                         const SizedBox(height: 8),
                         Text(
-                          '最近同步 ${formatRelative(latest)}',
+                          trf('最近同步 {0}', [formatRelative(latest)]),
                           style: const TextStyle(
                             color: AppColors.textFaint,
                             fontSize: 10.5,
@@ -193,8 +187,8 @@ class FinanceTab extends ConsumerWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
-                    '钱包数据读取失败',
+                  Text(
+                    tr('钱包数据读取失败'),
                     style: TextStyle(
                       color: AppColors.danger,
                       fontWeight: FontWeight.w700,
@@ -202,7 +196,7 @@ class FinanceTab extends ConsumerWidget {
                   ),
                   const SizedBox(height: 8),
                   Text(
-                    error is HostApiException ? error.message : '主机暂时没有响应。',
+                    error is HostApiException ? error.message : tr('主机暂时没有响应。'),
                     style: const TextStyle(
                       color: AppColors.textMuted,
                       fontSize: 12.5,
@@ -212,7 +206,7 @@ class FinanceTab extends ConsumerWidget {
                   const SizedBox(height: 8),
                   TextButton(
                     onPressed: () => ref.invalidate(walletsProvider),
-                    child: const Text('重试'),
+                    child: Text(tr('重试')),
                   ),
                 ],
               ),
@@ -233,12 +227,12 @@ class _WalletRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 14),
+      padding: const EdgeInsets.symmetric(vertical: 12),
       child: Row(
         children: [
           Container(
-            width: 38,
-            height: 38,
+            width: 34,
+            height: 34,
             alignment: Alignment.center,
             decoration: BoxDecoration(
               color: AppColors.amber.withValues(alpha: 0.08),
@@ -248,7 +242,8 @@ class _WalletRow extends StatelessWidget {
               '${wallet.division}',
               style: const TextStyle(
                 color: AppColors.amber,
-                fontWeight: FontWeight.w700,
+                fontWeight: FontWeight.w600,
+                fontSize: 13,
               ),
             ),
           ),
@@ -258,15 +253,15 @@ class _WalletRow extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  name ?? '钱包分栏 ${wallet.division}',
+                  name ?? trf('钱包分栏 {0}', [wallet.division]),
                   style: const TextStyle(
                     fontWeight: FontWeight.w600,
-                    fontSize: 13,
+                    fontSize: 13.5,
                   ),
                 ),
                 const SizedBox(height: 3),
                 Text(
-                  '同步于 ${formatRelative(wallet.syncedAt)}',
+                  trf('同步于 {0}', [formatRelative(wallet.syncedAt)]),
                   style: const TextStyle(
                     color: AppColors.textFaint,
                     fontSize: 10.5,

@@ -132,7 +132,7 @@ App 只通过主机 API 获取数据；本地和远程的主机端使用同一�
 
 - 认证/账号：本地 bootstrap、远程 EVE 登录证明、session 刷新/退出、账号/工作区管理关系。
 - 工作区：军团工作区、成员、邀请、数据授权健康、当前游戏角色和每个模块的有效权限（含例外来源）。
-- 数据：`/overview`、`/members`、`/assets`、`/wallets`、`/structures`、`/alerts`、`/notifications`、`/sync-status`；`/events` 为 SSE 事件流。
+- 数据：`/members`、`/assets`、`/wallets`、`/wallet-journal`、`/wallet-transactions`、`/structures`、`/alerts`、`/titles`、`/divisions`、`/sync-status` 等已实现；资产、钱包流水、钱包交易分页接口支持 `q` 搜索参数（匹配名称、描述、原因、交易对象和 ID）。`/overview`、`/notifications` 与 SSE `/events` 仍为规划项。
 - 写接口只做工作区/账号/邀请/通知状态；不执行任何游戏内操作。
 
 当前成功响应使用 `{data: ...}`，错误为 `{error: {code, message}}`。后续目标是增加 `meta.freshness`（最后成功时间、stale、权限缺口）和结构化 `details/requestId`；没有成功同步的数据不能冒充为完整的空数组。
@@ -141,7 +141,9 @@ App 只通过主机 API 获取数据；本地和远程的主机端使用同一�
 
 - 底部 5 个 Tab：指挥舱、人员、物资、财务、我的；顶部为工作区切换、同步状态、通知。
 - 本地/远程模式都用同一个 API 客户端；界面不区分数据来自哪种主机。
-- 设计：深空黑、星云渐变、玻璃卡片、青蓝/紫霓虹；中文 Noto Sans SC，数字 JetBrains Mono；ISK 紧凑显示；短时长动效、骨架屏、共享元素、轻触觉，提供“减少动效/高性能模式”。
+- 设计（0.1.1）：深色纯色背景（`#0B0F14`）、扁平卡片与 1px 边框、统一字号层级与 12–14px 圆角；主操作蓝色，ISK 数值用金色强调；不使用星空动画、模糊玻璃或霓虹发光。
+- 多语言：`lib/l10n` 提供中文源文案键 + 英文词典；`tr()` 处理静态文案，`trf()` 处理带 `{0}` 参数的模板；语言保存在应用目录 `language.txt`，切换时重建根页面并保持所在 Tab。
+- 图片：使用 EVE 官方图片 CDN（`images.evetech.net`）获取军团徽标、角色头像和物品/建筑图标；`EveImage` 下载后写入 `eve_legion/eve_images/` 缓存，离线仍可显示，失败回退为字符/图标占位。
 - 文案使用自然语言，例如“燃料将在 23 小时后耗尽，建议今天补”“当前角色缺少会计权限：钱包暂时不可见”。
 - 离线：本地模式完整读取；远程模式至少保留最近选中视图的缓存并标明离线/过期，写操作不排队。
 

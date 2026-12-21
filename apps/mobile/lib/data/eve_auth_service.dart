@@ -5,6 +5,7 @@ import 'package:eve_core/eve_core.dart';
 import 'eve_auth_presenter.dart';
 
 import '../core/config/app_config.dart';
+import '../l10n/l10n.dart';
 
 class EveAuthException implements Exception {
   const EveAuthException(this.code, this.message);
@@ -41,9 +42,9 @@ class EveAuthService {
 
   Future<EveTokenResponse> authorize(List<String> scopes) async {
     if (clientId.trim().isEmpty) {
-      throw const EveAuthException(
+      throw EveAuthException(
         'not_configured',
-        '尚未配置 EVE_CLIENT_ID，无法发起 EVE 登录',
+        tr('尚未配置 EVE_CLIENT_ID，无法发起 EVE 登录'),
       );
     }
     final pkce = generatePkcePair(random: _random);
@@ -67,17 +68,17 @@ class EveAuthService {
     } on Object catch (error) {
       throw EveAuthException(
         'browser_cancelled',
-        'EVE 登录窗口已关闭或失败 (${error.runtimeType})',
+        trf('EVE 登录窗口已关闭或失败 ({0})', [error.runtimeType]),
       );
     }
     if (rawCallback == null || rawCallback.isEmpty) {
-      throw const EveAuthException('browser_cancelled', 'EVE 登录已取消');
+      throw EveAuthException('browser_cancelled', tr('EVE 登录已取消'));
     }
 
     try {
       final callback = EveCallback.fromUri(Uri.parse(rawCallback));
       if (callback.state != state) {
-        throw const EveAuthException('state_mismatch', 'EVE 登录回调状态不匹配，请重试');
+        throw EveAuthException('state_mismatch', tr('EVE 登录回调状态不匹配，请重试'));
       }
       return await _oauth.exchangeCode(
         clientId: clientId,
@@ -92,7 +93,7 @@ class EveAuthService {
     } on Object catch (error) {
       throw EveAuthException(
         'exchange_failed',
-        'EVE 授权校验失败 (${error.runtimeType})',
+        trf('EVE 授权校验失败 ({0})', [error.runtimeType]),
       );
     }
   }

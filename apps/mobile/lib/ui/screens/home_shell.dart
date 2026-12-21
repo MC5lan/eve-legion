@@ -11,6 +11,18 @@ import '../tabs/more_tab.dart';
 import '../widgets/atoms.dart';
 import '../widgets/space_backdrop.dart';
 import '../workspace_actions.dart';
+import '../../l10n/l10n.dart';
+
+class HomeTabNotifier extends Notifier<int> {
+  @override
+  int build() => 0;
+
+  void select(int index) => state = index;
+}
+
+final homeTabIndexProvider = NotifierProvider<HomeTabNotifier, int>(
+  HomeTabNotifier.new,
+);
 
 class HomeShell extends ConsumerStatefulWidget {
   const HomeShell({super.key});
@@ -20,13 +32,12 @@ class HomeShell extends ConsumerStatefulWidget {
 }
 
 class _HomeShellState extends ConsumerState<HomeShell> {
-  int _index = 0;
-
   @override
   Widget build(BuildContext context) {
     final session = ref.watch(sessionControllerProvider);
     final workspace = session.workspace;
     if (workspace == null) return const SizedBox.shrink();
+    final index = ref.watch(homeTabIndexProvider);
 
     return SpaceBackdrop(
       child: Scaffold(
@@ -36,11 +47,15 @@ class _HomeShellState extends ConsumerState<HomeShell> {
           child: Column(
             children: [
               Padding(
-                padding: const EdgeInsets.fromLTRB(20, 10, 12, 6),
+                padding: const EdgeInsets.fromLTRB(16, 8, 6, 4),
                 child: Row(
                   children: [
-                    TickerBadge(ticker: workspace.ticker, size: 42),
-                    const SizedBox(width: 11),
+                    TickerBadge(
+                      ticker: workspace.ticker,
+                      corporationId: workspace.corporationId,
+                      size: 38,
+                    ),
+                    const SizedBox(width: 10),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -50,32 +65,36 @@ class _HomeShellState extends ConsumerState<HomeShell> {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
-                              fontSize: 16,
+                              fontSize: 15,
                               fontWeight: FontWeight.w700,
                             ),
                           ),
-                          const SizedBox(height: 3),
+                          const SizedBox(height: 1),
                           Text(
                             workspace.isAdmin
-                                ? '${workspace.ticker} · 工作区管理员'
-                                : '${workspace.ticker} · 游戏角色授权',
+                                ? trf('{0} · 工作区管理员', [workspace.ticker])
+                                : trf('{0} · 游戏角色授权', [workspace.ticker]),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
                               color: AppColors.textMuted,
-                              fontSize: 10.5,
+                              fontSize: 11,
                             ),
                           ),
                         ],
                       ),
                     ),
                     IconButton(
-                      tooltip: '切换军团工作区',
+                      tooltip: tr('切换军团工作区'),
+                      visualDensity: VisualDensity.compact,
                       onPressed: session.busy
                           ? null
                           : () => _showWorkspaceSwitcher(context, ref),
-                      icon: const Icon(Icons.swap_horiz_rounded),
+                      icon: const Icon(Icons.swap_horiz_rounded, size: 21),
                     ),
                     IconButton(
-                      tooltip: '刷新角色与权限',
+                      tooltip: tr('刷新角色与权限'),
+                      visualDensity: VisualDensity.compact,
                       onPressed: session.busy
                           ? null
                           : () => refreshSessionAndWorkspace(context, ref),
@@ -97,13 +116,16 @@ class _HomeShellState extends ConsumerState<HomeShell> {
                 ),
               Expanded(
                 child: IndexedStack(
-                  index: _index,
-                  children: const [
-                    DashboardTab(),
-                    MembersTab(),
-                    AssetsTab(),
-                    FinanceTab(),
-                    MoreTab(),
+                  index: index,
+                  children: [
+                    DashboardTab(
+                      onNavigate: (next) =>
+                          ref.read(homeTabIndexProvider.notifier).select(next),
+                    ),
+                    const MembersTab(),
+                    const AssetsTab(),
+                    const FinanceTab(),
+                    const MoreTab(),
                   ],
                 ),
               ),
@@ -111,33 +133,34 @@ class _HomeShellState extends ConsumerState<HomeShell> {
           ),
         ),
         bottomNavigationBar: NavigationBar(
-          selectedIndex: _index,
-          onDestinationSelected: (index) => setState(() => _index = index),
-          destinations: const [
+          selectedIndex: index,
+          onDestinationSelected: (next) =>
+              ref.read(homeTabIndexProvider.notifier).select(next),
+          destinations: [
             NavigationDestination(
               icon: Icon(Icons.space_dashboard_outlined),
               selectedIcon: Icon(Icons.space_dashboard_rounded),
-              label: '指挥舱',
+              label: tr('指挥舱'),
             ),
             NavigationDestination(
               icon: Icon(Icons.groups_outlined),
               selectedIcon: Icon(Icons.groups_rounded),
-              label: '人员',
+              label: tr('人员'),
             ),
             NavigationDestination(
               icon: Icon(Icons.inventory_2_outlined),
               selectedIcon: Icon(Icons.inventory_2_rounded),
-              label: '物资',
+              label: tr('物资'),
             ),
             NavigationDestination(
               icon: Icon(Icons.account_balance_wallet_outlined),
               selectedIcon: Icon(Icons.account_balance_wallet_rounded),
-              label: '财务',
+              label: tr('财务'),
             ),
             NavigationDestination(
               icon: Icon(Icons.person_outline_rounded),
               selectedIcon: Icon(Icons.person_rounded),
-              label: '我的',
+              label: tr('我的'),
             ),
           ],
         ),
@@ -155,12 +178,9 @@ class _HomeShellState extends ConsumerState<HomeShell> {
     final currentId = session.workspace?.id;
     final selected = await showModalBottomSheet<String>(
       context: context,
-      backgroundColor: AppColors.surfaceLow,
+      backgroundColor: AppColors.surface,
       showDragHandle: true,
       isScrollControlled: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
-      ),
       builder: (sheetContext) {
         return SafeArea(
           top: false,
@@ -168,19 +188,19 @@ class _HomeShellState extends ConsumerState<HomeShell> {
             constraints: const BoxConstraints(maxHeight: 480),
             child: ListView(
               shrinkWrap: true,
-              padding: const EdgeInsets.fromLTRB(20, 0, 20, 22),
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
               children: [
-                const SectionLabel('WORKSPACES'),
+                SectionLabel(tr('军团工作区')),
                 const SizedBox(height: 10),
                 for (final workspace in profile.workspaces)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 8),
                     child: Material(
-                      color: AppColors.surface.withValues(
-                        alpha: workspace.id == currentId ? 0.95 : 0.55,
-                      ),
+                      color: workspace.id == currentId
+                          ? AppColors.surfaceHigh
+                          : AppColors.surfaceLow,
                       shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(18),
+                        borderRadius: BorderRadius.circular(12),
                         side: BorderSide(
                           color: workspace.id == currentId
                               ? AppColors.accent.withValues(alpha: 0.4)
@@ -203,7 +223,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
                           ),
                         ),
                         subtitle: Text(
-                          workspace.isAdmin ? '管理员' : '成员',
+                          workspace.isAdmin ? tr('管理员') : tr('成员'),
                           style: const TextStyle(fontSize: 11),
                         ),
                         trailing: workspace.id == currentId

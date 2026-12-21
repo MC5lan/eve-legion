@@ -244,11 +244,16 @@ class HostApiClient {
     String workspaceId, {
     int limit = 50,
     int offset = 0,
+    String? q,
   }) async {
     final data = await _send(
       'GET',
       '/v1/workspaces/$workspaceId/assets',
-      query: {'limit': '$limit', 'offset': '$offset'},
+      query: {
+        'limit': '$limit',
+        'offset': '$offset',
+        if (q != null && q.trim().isNotEmpty) 'q': q.trim(),
+      },
     );
     return HostAssetPage.fromJson(data as Map<String, dynamic>);
   }
@@ -286,6 +291,7 @@ class HostApiClient {
     int? division,
     int limit = 100,
     int offset = 0,
+    String? q,
   }) async {
     final data = await _send(
       'GET',
@@ -294,6 +300,7 @@ class HostApiClient {
         'limit': '$limit',
         'offset': '$offset',
         if (division != null) 'division': '$division',
+        if (q != null && q.trim().isNotEmpty) 'q': q.trim(),
       },
     );
     return HostWalletJournalPage.fromJson(data as Map<String, dynamic>);
@@ -304,6 +311,7 @@ class HostApiClient {
     int? division,
     int limit = 100,
     int offset = 0,
+    String? q,
   }) async {
     final data = await _send(
       'GET',
@@ -312,6 +320,7 @@ class HostApiClient {
         'limit': '$limit',
         'offset': '$offset',
         if (division != null) 'division': '$division',
+        if (q != null && q.trim().isNotEmpty) 'q': q.trim(),
       },
     );
     return HostWalletTransactionPage.fromJson(data as Map<String, dynamic>);

@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:dartssh2/dartssh2.dart';
 
 import 'remote_host_profile.dart';
+import '../l10n/l10n.dart';
 
 class SshHostKeyUnknownException implements Exception {
   const SshHostKeyUnknownException({
@@ -66,10 +67,10 @@ class SshHostConnection {
     try {
       keys = SSHKeyPair.fromPem(privateKeyPem);
     } on Object {
-      throw const SshConnectionException('SSH 私钥无法解析，请重新生成主机密钥。');
+      throw SshConnectionException(tr('SSH 私钥无法解析，请重新生成主机密钥。'));
     }
     if (keys.isEmpty) {
-      throw const SshConnectionException('SSH 私钥中没有可用的密钥。');
+      throw SshConnectionException(tr('SSH 私钥中没有可用的密钥。'));
     }
 
     String? presentedType;
@@ -126,19 +127,19 @@ class SshHostConnection {
       }
       if (error is SshConnectionException) rethrow;
       if (error is SSHAuthFailError) {
-        throw const SshConnectionException(
-          'SSH 公钥认证失败。请确认主机管理员已把 App 公钥加入 authorized_keys。',
+        throw SshConnectionException(
+          tr('SSH 公钥认证失败。请确认主机管理员已把 App 公钥加入 authorized_keys。'),
         );
       }
       if (error is SocketException || error is SSHAuthAbortError) {
         throw SshConnectionException(
-          '无法连接 SSH 主机：${profile.host}:${profile.sshPort}。',
+          trf('无法连接 SSH 主机：{0}:{1}。', [profile.host, profile.sshPort]),
         );
       }
       if (error is TimeoutException) {
-        throw const SshConnectionException('SSH 连接超时，请检查网络与主机地址。');
+        throw SshConnectionException(tr('SSH 连接超时，请检查网络与主机地址。'));
       }
-      throw SshConnectionException('SSH 连接失败：$error');
+      throw SshConnectionException(trf('SSH 连接失败：{0}', [error]));
     }
   }
 

@@ -231,7 +231,14 @@ class HostApi {
     _requireWorkspaceAccess(request, workspaceId, EveDataModule.assets);
     final limit = _intQuery(request, 'limit', 50, 1, 200);
     final offset = _intQuery(request, 'offset', 0, 0, 1000000000);
-    return _ok(data.assets(workspaceId, limit: limit, offset: offset));
+    return _ok(
+      data.assets(
+        workspaceId,
+        limit: limit,
+        offset: offset,
+        q: _searchQuery(request),
+      ),
+    );
   }
 
   Future<Response> _assetEvents(Request request, String workspaceId) async {
@@ -270,6 +277,7 @@ class HostApi {
         division: _divisionQuery(request),
         limit: _intQuery(request, 'limit', 100, 1, 200),
         offset: _intQuery(request, 'offset', 0, 0, 1000000000),
+        q: _searchQuery(request),
       ),
     );
   }
@@ -285,6 +293,7 @@ class HostApi {
         division: _divisionQuery(request),
         limit: _intQuery(request, 'limit', 100, 1, 200),
         offset: _intQuery(request, 'offset', 0, 0, 1000000000),
+        q: _searchQuery(request),
       ),
     );
   }
@@ -521,6 +530,14 @@ int? _divisionQuery(Request request) {
     );
   }
   return parsed;
+}
+
+String? _searchQuery(Request request) {
+  final raw = request.url.queryParameters['q'];
+  if (raw == null) return null;
+  final trimmed = raw.trim();
+  if (trimmed.isEmpty) return null;
+  return trimmed.length > 80 ? trimmed.substring(0, 80) : trimmed;
 }
 
 int _intQuery(Request request, String name, int fallback, int min, int max) {

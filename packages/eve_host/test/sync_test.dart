@@ -672,6 +672,75 @@ void main() {
     expect(first['locationCategory'], 'station');
   });
 
+  test('asset, journal and transaction endpoints filter by search query', () async {
+    await sync.syncWorkspace(setup.workspaceId, force: true);
+
+    Future<Map<String, dynamic>> getData(String path) async {
+      final (status, body) = await _call(
+        fixture,
+        'GET',
+        path,
+        token: setup.accessToken,
+      );
+      expect(status, 200, reason: path);
+      return body['data'] as Map<String, dynamic>;
+    }
+
+    final byType = await getData(
+      '/v1/workspaces/${setup.workspaceId}/assets?q=trit',
+    );
+    expect((byType['summary'] as Map)['totalItems'], 1);
+    expect((byType['summary'] as Map)['estimatedValue'], 400.0);
+    expect(((byType['items'] as List).single as Map)['typeName'], 'Tritanium');
+
+    final byLocation = await getData(
+      '/v1/workspaces/${setup.workspaceId}/assets?q=Jita',
+    );
+    expect((byLocation['summary'] as Map)['totalItems'], 2);
+
+    final noAssets = await getData(
+      '/v1/workspaces/${setup.workspaceId}/assets?q=nomatch-xyz',
+    );
+    expect((noAssets['summary'] as Map)['totalItems'], 0);
+    expect(noAssets['items'] as List, isEmpty);
+
+    final journal = await getData(
+      '/v1/workspaces/${setup.workspaceId}/wallet-journal?q=Sold',
+    );
+    expect(journal['total'], 1);
+    expect(
+      ((journal['items'] as List).single as Map)['description'],
+      'Sold Tritanium',
+    );
+
+    final journalParty = await getData(
+      '/v1/workspaces/${setup.workspaceId}/wallet-journal?q=Alice&division=1',
+    );
+    expect(journalParty['total'], 1);
+    expect(((journalParty['items'] as List).single as Map)['entryId'], '7001');
+
+    final transactions = await getData(
+      '/v1/workspaces/${setup.workspaceId}/wallet-transactions?division=1&q=Alice',
+    );
+    expect(transactions['total'], 1);
+    expect(
+      ((transactions['items'] as List).single as Map)['transactionId'],
+      '8002',
+    );
+
+    final buyTx = await getData(
+      '/v1/workspaces/${setup.workspaceId}/wallet-transactions?division=1&q=Tritanium',
+    );
+    expect(buyTx['total'], 1);
+    expect(((buyTx['items'] as List).single as Map)['transactionId'], '8001');
+
+    final noTx = await getData(
+      '/v1/workspaces/${setup.workspaceId}/wallet-transactions?q=nomatch-xyz',
+    );
+    expect(noTx['total'], 0);
+    expect(noTx['items'] as List, isEmpty);
+  });
+
   test('member role sync refreshes game roles used for data permissions', () async {
     final (_, invite) = await _call(
       fixture,

@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/alerts.dart';
 import '../../core/utils/format.dart';
+import '../../l10n/l10n.dart';
 import '../../state/data_providers.dart';
 import '../../state/session_controller.dart';
 import '../widgets/atoms.dart';
@@ -14,11 +15,26 @@ import '../widgets/space_backdrop.dart';
 ///
 /// Alerts are computed from the latest synchronized snapshots; they are not
 /// push notifications and are refreshed on demand.
-class AlertsScreen extends ConsumerWidget {
+class AlertsScreen extends ConsumerStatefulWidget {
   const AlertsScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<AlertsScreen> createState() => _AlertsScreenState();
+}
+
+class _AlertsScreenState extends ConsumerState<AlertsScreen> {
+  final _searchController = TextEditingController();
+  String _query = '';
+  int _filter = 0; // 0 all, 1 critical, 2 warning
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final workspace = ref.watch(
       sessionControllerProvider.select((state) => state.workspace),
     );
@@ -42,145 +58,121 @@ class AlertsScreen extends ConsumerWidget {
             },
             child: ListView(
               physics: const AlwaysScrollableScrollPhysics(),
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+              padding: const EdgeInsets.fromLTRB(16, 6, 16, 28),
               children: [
                 Row(
                   children: [
                     IconButton(
-                      tooltip: '返回',
+                      tooltip: tr('返回'),
+                      visualDensity: VisualDensity.compact,
                       onPressed: () => Navigator.of(context).maybePop(),
                       icon: const Icon(Icons.arrow_back_rounded),
                     ),
-                    const SizedBox(width: 4),
-                    const Expanded(
+                    const SizedBox(width: 2),
+                    Expanded(
                       child: Text(
-                        '系统告警',
-                        style: TextStyle(
-                          fontSize: 24,
-                          fontWeight: FontWeight.w700,
-                        ),
+                        tr('系统告警'),
+                        style: Theme.of(context).textTheme.headlineSmall,
                       ),
                     ),
                     IconButton(
-                      tooltip: '刷新',
+                      tooltip: tr('刷新'),
+                      visualDensity: VisualDensity.compact,
                       onPressed: () => ref.invalidate(alertsProvider),
                       icon: const Icon(Icons.refresh_rounded, size: 20),
                     ),
                   ],
                 ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(8, 0, 8, 14),
-                  child: Text(
-                    '${workspace.ticker} · 主机根据最近同步的燃料和同步状态派生，不是推送通知。',
-                    style: const TextStyle(
-                      color: AppColors.textMuted,
-                      fontSize: 12.5,
-                      height: 1.5,
-                    ),
+                const SizedBox(height: 2),
+                Text(
+                  trf('{0} · 主机根据最近同步的燃料和同步状态派生，不是推送通知。', [workspace.ticker]),
+                  style: const TextStyle(
+                    color: AppColors.textMuted,
+                    fontSize: 12,
+                    height: 1.45,
                   ),
                 ),
+                const SizedBox(height: 12),
                 feedAsync.when(
                   data: (feed) {
                     if (feed.alerts.isEmpty) {
-                      return GlassPanel(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              children: [
-                                const Icon(
-                                  Icons.verified_outlined,
-                                  color: AppColors.success,
-                                  size: 20,
-                                ),
-                                const SizedBox(width: 8),
-                                const Text(
-                                  '当前没有告警',
-                                  style: TextStyle(
-                                    fontWeight: FontWeight.w700,
-                                    fontSize: 14,
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 8),
-                            const Text(
-                              '建筑燃料与当前同步状态没有需要你立即处理的问题。',
-                              style: TextStyle(
-                                color: AppColors.textMuted,
-                                fontSize: 12,
-                                height: 1.5,
-                              ),
-                            ),
-                            const SizedBox(height: 10),
-                            Text(
-                              '数据生成于 ${formatRelative(feed.generatedAt)}',
-                              style: const TextStyle(
-                                color: AppColors.textFaint,
-                                fontSize: 10.5,
-                              ),
-                            ),
-                          ],
-                        ),
+                      return EmptyState(
+                        icon: Icons.verified_outlined,
+                        title: tr('当前没有告警'),
+                        message: tr('建筑燃料与当前同步状态没有需要你立即处理的问题。'),
                       );
                     }
                     final critical = feed.alerts
                         .where((alert) => alert.severity == 'critical')
                         .length;
                     final other = feed.alerts.length - critical;
+                    final query = _query.trim().toLowerCase();
+                    final filtered = [
+                      for (final alert in feed.alerts)
+                        if ((_filter == 0 ||
+                                (_filter == 1 &&
+                                    alert.severity == 'critical') ||
+                                (_filter == 2 &&
+                                    alert.severity != 'critical')) &&
+                            _matches(alert, query))
+                          alert,
+                    ];
                     return Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         GlassPanel(
-                          glowColor: critical > 0
-                              ? AppColors.danger
-                              : AppColors.amber,
+                          padding: const EdgeInsets.all(14),
                           child: Row(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Icon(
                                 critical > 0
                                     ? Icons.warning_amber_rounded
-                                    : Icons.notifications_active_outlined,
+                                    : Icons.notifications_none_rounded,
                                 color: critical > 0
                                     ? AppColors.danger
                                     : AppColors.amber,
-                                size: 21,
+                                size: 20,
                               ),
-                              const SizedBox(width: 10),
+                              const SizedBox(width: 9),
                               Expanded(
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Text(
                                       critical > 0
-                                          ? '$critical 条紧急告警'
-                                          : '${feed.alerts.length} 条提醒',
+                                          ? trf('{0} 条紧急告警', [critical])
+                                          : trf('{0} 条提醒', [
+                                              feed.alerts.length,
+                                            ]),
                                       style: TextStyle(
                                         color: critical > 0
                                             ? AppColors.danger
                                             : AppColors.amber,
-                                        fontSize: 14,
-                                        fontWeight: FontWeight.w700,
+                                        fontSize: 13.5,
+                                        fontWeight: FontWeight.w600,
                                       ),
                                     ),
-                                    const SizedBox(height: 5),
+                                    const SizedBox(height: 3),
                                     Text(
                                       other > 0 && critical > 0
-                                          ? '另有 $other 条提醒需要查看。'
-                                          : '告警来自主机最近一次同步快照。',
+                                          ? trf('另有 {0} 条提醒需要查看。', [other])
+                                          : tr('告警来自主机最近一次同步快照。'),
                                       style: const TextStyle(
                                         color: AppColors.textMuted,
                                         fontSize: 11.5,
-                                        height: 1.5,
+                                        height: 1.4,
                                       ),
                                     ),
-                                    const SizedBox(height: 4),
+                                    const SizedBox(height: 2),
                                     Text(
-                                      '生成于 ${formatRelative(feed.generatedAt)}',
+                                      trf('生成于 {0}', [
+                                        formatRelative(feed.generatedAt),
+                                      ]),
                                       style: const TextStyle(
                                         color: AppColors.textFaint,
-                                        fontSize: 10.5,
+                                        fontSize: 11,
                                       ),
                                     ),
                                   ],
@@ -189,14 +181,46 @@ class AlertsScreen extends ConsumerWidget {
                             ],
                           ),
                         ),
-                        const SizedBox(height: 14),
-                        const SectionLabel('ALERT FEED'),
-                        const SizedBox(height: 8),
-                        for (final alert in feed.alerts)
-                          Padding(
-                            padding: const EdgeInsets.only(bottom: 8),
-                            child: _AlertCard(alert: alert),
-                          ),
+                        const SizedBox(height: 12),
+                        AppSearchField(
+                          controller: _searchController,
+                          hintText: tr('搜索告警'),
+                          onChanged: (value) => setState(() => _query = value),
+                        ),
+                        const SizedBox(height: 10),
+                        Row(
+                          children: [
+                            FilterPill(
+                              label: tr('全部'),
+                              selected: _filter == 0,
+                              onTap: () => setState(() => _filter = 0),
+                            ),
+                            const SizedBox(width: 8),
+                            FilterPill(
+                              label: tr('紧急'),
+                              selected: _filter == 1,
+                              onTap: () => setState(() => _filter = 1),
+                            ),
+                            const SizedBox(width: 8),
+                            FilterPill(
+                              label: tr('提醒'),
+                              selected: _filter == 2,
+                              onTap: () => setState(() => _filter = 2),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 12),
+                        if (filtered.isEmpty)
+                          EmptyState(
+                            icon: Icons.search_off_rounded,
+                            title: tr('没有匹配的告警'),
+                          )
+                        else
+                          for (final alert in filtered)
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 8),
+                              child: _AlertCard(alert: alert),
+                            ),
                       ],
                     );
                   },
@@ -208,34 +232,15 @@ class AlertsScreen extends ConsumerWidget {
                       ),
                     ),
                   ),
-                  error: (error, stack) => GlassPanel(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text(
-                          '告警读取失败',
-                          style: TextStyle(
-                            color: AppColors.danger,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          error is HostApiException
-                              ? error.message
-                              : '主机暂时没有响应。',
-                          style: const TextStyle(
-                            color: AppColors.textMuted,
-                            fontSize: 12,
-                            height: 1.5,
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        TextButton(
-                          onPressed: () => ref.invalidate(alertsProvider),
-                          child: const Text('重试'),
-                        ),
-                      ],
+                  error: (error, stack) => EmptyState(
+                    icon: Icons.error_outline_rounded,
+                    title: tr('告警读取失败'),
+                    message: error is HostApiException
+                        ? error.message
+                        : tr('主机暂时没有响应。'),
+                    action: TextButton(
+                      onPressed: () => ref.invalidate(alertsProvider),
+                      child: Text(tr('重试')),
                     ),
                   ),
                 ),
@@ -245,6 +250,21 @@ class AlertsScreen extends ConsumerWidget {
         ),
       ),
     );
+  }
+
+  bool _matches(HostAlert alert, String query) {
+    if (query.isEmpty) return true;
+    final fields = [
+      alertTitle(alert),
+      alertMessage(alert),
+      alertTimestampLabel(alert) ?? '',
+      alert.kind,
+      alert.module ?? '',
+      alert.entityName ?? '',
+      alert.typeName ?? '',
+      alert.systemName ?? '',
+    ];
+    return fields.any((field) => field.toLowerCase().contains(query));
   }
 }
 
@@ -266,23 +286,21 @@ class _AlertCard extends StatelessWidget {
     };
     final timestamp = alertTimestampLabel(alert);
     return GlassPanel(
-      radius: 16,
-      glowColor: color,
-      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+      padding: const EdgeInsets.fromLTRB(12, 11, 12, 11),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Container(
-            width: 36,
-            height: 36,
+            width: 34,
+            height: 34,
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              color: color.withValues(alpha: 0.1),
-              borderRadius: BorderRadius.circular(12),
+              color: color.withValues(alpha: 0.10),
+              borderRadius: BorderRadius.circular(10),
             ),
-            child: Icon(icon, color: color, size: 18),
+            child: Icon(icon, color: color, size: 17),
           ),
-          const SizedBox(width: 11),
+          const SizedBox(width: 10),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -294,19 +312,19 @@ class _AlertCard extends StatelessWidget {
                       child: Text(
                         alertTitle(alert),
                         style: const TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w700,
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w600,
                         ),
                       ),
                     ),
                     const SizedBox(width: 8),
                     Pill(
-                      label: alert.severity == 'critical' ? '紧急' : '提醒',
+                      label: alert.severity == 'critical' ? tr('紧急') : tr('提醒'),
                       color: color,
                     ),
                   ],
                 ),
-                const SizedBox(height: 6),
+                const SizedBox(height: 4),
                 Text(
                   alertMessage(alert),
                   style: const TextStyle(
@@ -316,12 +334,12 @@ class _AlertCard extends StatelessWidget {
                   ),
                 ),
                 if (timestamp != null) ...[
-                  const SizedBox(height: 6),
+                  const SizedBox(height: 4),
                   Text(
                     timestamp,
                     style: const TextStyle(
                       color: AppColors.textFaint,
-                      fontSize: 10,
+                      fontSize: 11,
                     ),
                   ),
                 ],

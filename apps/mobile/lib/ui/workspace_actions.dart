@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../state/data_providers.dart';
 import '../state/session_controller.dart';
+import '../l10n/l10n.dart';
 
 void invalidateWorkspaceData(WidgetRef ref) {
   ref.invalidate(syncStatusProvider);
@@ -26,7 +27,7 @@ Future<void> authorizeWorkspaceData(BuildContext context, WidgetRef ref) async {
   final error = ref.read(sessionControllerProvider).error;
   if (ok) {
     invalidateWorkspaceData(ref);
-    _notify(context, 'EVE 数据授权已保存，主机将按权限开始同步。');
+    _notify(context, tr('EVE 数据授权已保存，主机将按权限开始同步。'));
   } else if (error != null) {
     _notify(context, error, error: true);
   }
@@ -38,7 +39,7 @@ Future<void> syncWorkspaceNow(BuildContext context, WidgetRef ref) async {
   final error = ref.read(sessionControllerProvider).error;
   if (ok) {
     invalidateWorkspaceData(ref);
-    _notify(context, '同步任务已完成。');
+    _notify(context, tr('同步任务已完成。'));
   } else if (error != null) {
     _notify(context, error, error: true);
   }

@@ -5,13 +5,19 @@
 ## 已在本机验证
 
 - `dart analyze`：`apps/mobile`、`apps/host`、`packages/eve_client`、`packages/eve_core`、`packages/eve_host` 无问题。
-- 68 个 Dart 测试通过：eve_core 30 + eve_host 23 + eve_client 10 + App 纯 Dart 5。
+- 71 个 Dart 测试通过：eve_core 30 + eve_host 24 + eve_client 10 + App 纯 Dart 7。
 - 本地嵌入主机 isolate 冒烟：`/v1/health` 与本地 secret 校验通过。
 - SSH 密钥往返冒烟通过；本机 sshd 上已验证主机指纹拦截、错误指纹拒绝与转发后的主机 API 访问。
 - 主机可执行文件 AOT 编译成功；最新 AOT 主机以临时 SQLite 实际启动，`/v1/health` 返回 200，SIGTERM 优雅退出，数据库 `user_version = 9`（26 张表，含钱包余额/流水/交易表）。
 - 真实 EVE 授权端点：当前公开 client id 与 `eveauthlegion://sso/callback` 被接受，login scope 与数据 scope 的授权请求均跳转到 EVE 登录页。
 - 真实 ESI 公共名称接口和真实 EVE JWKS 可访问；Fuzzwork Jita 价格源可访问。
 - 钱包流水/交易、资产、成员、头衔、分栏、建筑、同步状态与系统告警均有主机或客户端测试覆盖。
+
+## 手机实测（0.1.0 测试包）
+
+- 用户已在 Android 真机安装并正常使用，真实 EVE 授权与军团数据已同步（成员、资产、钱包、流水、交易、建筑等页面可打开）。
+- 实测发现并已在 0.1.1 修复：界面中英混杂、排版/视觉廉价感、缺少搜索、图片为占位图标、部分资产名称显示 `类型 #20` / 位置 ID。
+- 0.1.1 新增能力需要在手机安装后复验：语言切换（我的 → 语言 / 登录页顶部）、真实 EVE 图片加载与离线缓存、各列表搜索、0.1.1 新版仪表盘与排版。
 
 ## GitHub Actions 已验证
 
@@ -81,7 +87,8 @@ App 默认内置当前 EVE 开发者应用的公开 client id 与回调；如需
 
 ## 已知未完成项
 
-- 真实 EVE 交互登录与真实军团数据授权验收尚未完成，因为需要用户本人登录和已安装 App。
+- 真实 EVE 交互登录与真实军团数据授权已在手机端使用（0.1.0 数据同步正常）；0.1.1 新版仍需安装后复验。
+- 远程 Linux 主机的多管理员共享工作区验收尚未完成。
 - SSE/后台推送尚未实现；系统告警和同步状态需要手动刷新或重新进入页面。
 - 钱包交易首次回填每个分栏最多 50 页，超过部分不会继续拉取；交易保留最近 30 天。
 - SQLite 数据库文件本身未加密（EVE token 已应用层加密）。

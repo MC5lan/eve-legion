@@ -3,16 +3,32 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../../l10n/l10n.dart';
 import '../../state/data_providers.dart';
 import '../../state/session_controller.dart';
 import '../widgets/atoms.dart';
 import '../widgets/space_backdrop.dart';
 
-class CorpDirectoryScreen extends ConsumerWidget {
+class CorpDirectoryScreen extends ConsumerStatefulWidget {
   const CorpDirectoryScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<CorpDirectoryScreen> createState() =>
+      _CorpDirectoryScreenState();
+}
+
+class _CorpDirectoryScreenState extends ConsumerState<CorpDirectoryScreen> {
+  final _searchController = TextEditingController();
+  String _query = '';
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final workspace = ref.watch(
       sessionControllerProvider.select((state) => state.workspace),
     );
@@ -25,6 +41,7 @@ class CorpDirectoryScreen extends ConsumerWidget {
 
     final titlesAsync = ref.watch(titlesProvider);
     final divisionsAsync = ref.watch(divisionsProvider);
+    final query = _query.trim().toLowerCase();
 
     return SpaceBackdrop(
       child: Scaffold(
@@ -49,192 +66,148 @@ class CorpDirectoryScreen extends ConsumerWidget {
             },
             child: ListView(
               physics: const AlwaysScrollableScrollPhysics(),
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+              padding: const EdgeInsets.fromLTRB(16, 6, 16, 28),
               children: [
                 Row(
                   children: [
                     IconButton(
-                      tooltip: '返回',
+                      tooltip: tr('返回'),
+                      visualDensity: VisualDensity.compact,
                       onPressed: () => Navigator.of(context).maybePop(),
                       icon: const Icon(Icons.arrow_back_rounded),
                     ),
-                    const SizedBox(width: 4),
-                    const Expanded(
+                    const SizedBox(width: 2),
+                    Expanded(
                       child: Text(
-                        '军团资料',
-                        style: TextStyle(
-                          fontSize: 24,
-                          fontWeight: FontWeight.w700,
-                        ),
+                        tr('军团资料'),
+                        style: Theme.of(context).textTheme.headlineSmall,
                       ),
                     ),
                   ],
                 ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(8, 0, 8, 18),
-                  child: Text(
-                    '${workspace.ticker} · ${workspace.corporationName}。头衔和分栏名称由主机按权限同步。',
-                    style: const TextStyle(
-                      color: AppColors.textMuted,
-                      fontSize: 12.5,
-                      height: 1.5,
-                    ),
+                const SizedBox(height: 2),
+                Text(
+                  trf('{0} · {1}。头衔和分栏名称由主机按权限同步。', [
+                    workspace.ticker,
+                    workspace.corporationName,
+                  ]),
+                  style: const TextStyle(
+                    color: AppColors.textMuted,
+                    fontSize: 12,
+                    height: 1.45,
                   ),
                 ),
+                const SizedBox(height: 12),
+                AppSearchField(
+                  controller: _searchController,
+                  hintText: tr('搜索头衔、分栏或角色'),
+                  onChanged: (value) => setState(() => _query = value),
+                ),
+                const SizedBox(height: 14),
                 if (canTitles) ...[
-                  const SectionLabel('TITLES'),
-                  const SizedBox(height: 7),
-                  const Text(
-                    '军团头衔定义和它们附带的游戏角色。',
-                    style: TextStyle(
-                      color: AppColors.textMuted,
-                      fontSize: 12,
-                      height: 1.5,
-                    ),
-                  ),
-                  const SizedBox(height: 12),
+                  SectionTitle(tr('军团头衔'), subtitle: tr('军团头衔定义和它们附带的游戏角色。')),
+                  const SizedBox(height: 8),
                   titlesAsync.when(
                     data: (titles) {
                       if (titles.isEmpty) {
-                        return const GlassPanel(
-                          child: Text(
-                            '还没有同步到军团头衔。',
-                            style: TextStyle(
-                              color: AppColors.textMuted,
-                              fontSize: 12.5,
-                            ),
-                          ),
+                        return EmptyState(
+                          icon: Icons.workspace_premium_outlined,
+                          title: tr('还没有同步到军团头衔。'),
+                        );
+                      }
+                      final filtered = [
+                        for (final title in titles)
+                          if (_matchesTitle(title, query)) title,
+                      ];
+                      if (filtered.isEmpty) {
+                        return EmptyState(
+                          icon: Icons.search_off_rounded,
+                          title: tr('没有匹配的资料'),
                         );
                       }
                       return Column(
                         children: [
-                          for (final title in titles)
+                          for (final title in filtered)
                             Padding(
-                              padding: const EdgeInsets.only(bottom: 9),
+                              padding: const EdgeInsets.only(bottom: 8),
                               child: _TitleCard(title: title),
                             ),
                         ],
                       );
                     },
-                    loading: () => const GlassPanel(
-                      child: Center(
-                        child: Padding(
-                          padding: EdgeInsets.all(18),
-                          child: CircularProgressIndicator(),
-                        ),
-                      ),
+                    loading: () => const Padding(
+                      padding: EdgeInsets.all(18),
+                      child: Center(child: CircularProgressIndicator()),
                     ),
-                    error: (error, stack) => GlassPanel(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Text(
-                            '头衔读取失败',
-                            style: TextStyle(
-                              color: AppColors.danger,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-                          Text(
-                            error is HostApiException
-                                ? error.message
-                                : '主机暂时没有响应。',
-                            style: const TextStyle(
-                              color: AppColors.textMuted,
-                              fontSize: 12,
-                            ),
-                          ),
-                          const SizedBox(height: 6),
-                          TextButton(
-                            onPressed: () => ref.invalidate(titlesProvider),
-                            child: const Text('重试'),
-                          ),
-                        ],
+                    error: (error, stack) => EmptyState(
+                      icon: Icons.error_outline_rounded,
+                      title: tr('头衔读取失败'),
+                      message: error is HostApiException
+                          ? error.message
+                          : tr('主机暂时没有响应。'),
+                      action: TextButton(
+                        onPressed: () => ref.invalidate(titlesProvider),
+                        child: Text(tr('重试')),
                       ),
                     ),
                   ),
-                  const SizedBox(height: 22),
+                  const SizedBox(height: 18),
                 ],
                 if (canDivisions) ...[
-                  const SectionLabel('DIVISIONS'),
-                  const SizedBox(height: 7),
-                  const Text(
-                    '机库和钱包分栏的显示名称。资产与钱包页面会优先使用这里的名称。',
-                    style: TextStyle(
-                      color: AppColors.textMuted,
-                      fontSize: 12,
-                      height: 1.5,
-                    ),
+                  SectionTitle(
+                    tr('分栏名称'),
+                    subtitle: tr('机库和钱包分栏的显示名称。资产与钱包页面会优先使用这里的名称。'),
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 8),
                   divisionsAsync.when(
                     data: (divisions) {
                       final hangar = [
                         for (final item in divisions)
-                          if (item.kind == 'hangar') item,
+                          if (item.kind == 'hangar' &&
+                              _matchesDivision(item, query))
+                            item,
                       ];
                       final wallet = [
                         for (final item in divisions)
-                          if (item.kind == 'wallet') item,
+                          if (item.kind == 'wallet' &&
+                              _matchesDivision(item, query))
+                            item,
                       ];
                       if (hangar.isEmpty && wallet.isEmpty) {
-                        return const GlassPanel(
-                          child: Text(
-                            '还没有同步到军团分栏名称。',
-                            style: TextStyle(
-                              color: AppColors.textMuted,
-                              fontSize: 12.5,
-                            ),
-                          ),
+                        return EmptyState(
+                          icon: query.isEmpty
+                              ? Icons.view_list_outlined
+                              : Icons.search_off_rounded,
+                          title: query.isEmpty
+                              ? tr('还没有同步到军团分栏名称。')
+                              : tr('没有匹配的资料'),
                         );
                       }
                       return Column(
                         children: [
                           if (hangar.isNotEmpty)
-                            _DivisionPanel(title: '机库分栏', items: hangar),
+                            _DivisionPanel(title: tr('机库分栏'), items: hangar),
                           if (hangar.isNotEmpty && wallet.isNotEmpty)
-                            const SizedBox(height: 10),
+                            const SizedBox(height: 8),
                           if (wallet.isNotEmpty)
-                            _DivisionPanel(title: '钱包分栏', items: wallet),
+                            _DivisionPanel(title: tr('钱包分栏'), items: wallet),
                         ],
                       );
                     },
-                    loading: () => const GlassPanel(
-                      child: Center(
-                        child: Padding(
-                          padding: EdgeInsets.all(18),
-                          child: CircularProgressIndicator(),
-                        ),
-                      ),
+                    loading: () => const Padding(
+                      padding: EdgeInsets.all(18),
+                      child: Center(child: CircularProgressIndicator()),
                     ),
-                    error: (error, stack) => GlassPanel(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Text(
-                            '分栏读取失败',
-                            style: TextStyle(
-                              color: AppColors.danger,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-                          Text(
-                            error is HostApiException
-                                ? error.message
-                                : '主机暂时没有响应。',
-                            style: const TextStyle(
-                              color: AppColors.textMuted,
-                              fontSize: 12,
-                            ),
-                          ),
-                          const SizedBox(height: 6),
-                          TextButton(
-                            onPressed: () => ref.invalidate(divisionsProvider),
-                            child: const Text('重试'),
-                          ),
-                        ],
+                    error: (error, stack) => EmptyState(
+                      icon: Icons.error_outline_rounded,
+                      title: tr('分栏读取失败'),
+                      message: error is HostApiException
+                          ? error.message
+                          : tr('主机暂时没有响应。'),
+                      action: TextButton(
+                        onPressed: () => ref.invalidate(divisionsProvider),
+                        child: Text(tr('重试')),
                       ),
                     ),
                   ),
@@ -246,6 +219,18 @@ class CorpDirectoryScreen extends ConsumerWidget {
       ),
     );
   }
+
+  bool _matchesTitle(HostCorpTitle title, String query) {
+    if (query.isEmpty) return true;
+    final fields = [title.name, title.titleId, ...title.roles];
+    return fields.any((field) => field.toLowerCase().contains(query));
+  }
+
+  bool _matchesDivision(HostDivision division, String query) {
+    if (query.isEmpty) return true;
+    final fields = [division.name, '${division.division}', division.kind];
+    return fields.any((field) => field.toLowerCase().contains(query));
+  }
 }
 
 class _TitleCard extends StatelessWidget {
@@ -255,37 +240,29 @@ class _TitleCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final name = title.name.isEmpty ? '头衔 #${title.titleId}' : title.name;
+    final name = title.name.isEmpty
+        ? trf('头衔 #{0}', [title.titleId])
+        : title.name;
     final roles = title.roles.toList()..sort();
     return GlassPanel(
-      radius: 18,
-      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Container(
-                width: 34,
-                height: 34,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: AppColors.accent.withValues(alpha: 0.09),
-                  borderRadius: BorderRadius.circular(11),
-                ),
-                child: const Icon(
-                  Icons.workspace_premium_outlined,
-                  size: 18,
-                  color: AppColors.accent,
-                ),
+              const Icon(
+                Icons.workspace_premium_outlined,
+                size: 17,
+                color: AppColors.textMuted,
               ),
-              const SizedBox(width: 10),
+              const SizedBox(width: 8),
               Expanded(
                 child: Text(
                   name,
                   style: const TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w700,
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
               ),
@@ -293,22 +270,22 @@ class _TitleCard extends StatelessWidget {
                 '#${title.titleId}',
                 style: const TextStyle(
                   color: AppColors.textFaint,
-                  fontSize: 10.5,
+                  fontSize: 11,
                 ),
               ),
             ],
           ),
           if (roles.isNotEmpty) ...[
-            const SizedBox(height: 10),
+            const SizedBox(height: 8),
             Wrap(
-              spacing: 6,
-              runSpacing: 6,
+              spacing: 5,
+              runSpacing: 5,
               children: [
-                for (final role in roles.take(5))
+                for (final role in roles.take(6))
                   Pill(label: role, color: AppColors.secondary),
-                if (roles.length > 5)
+                if (roles.length > 6)
                   Pill(
-                    label: '+${roles.length - 5}',
+                    label: '+${roles.length - 6}',
                     color: AppColors.textFaint,
                   ),
               ],
@@ -330,41 +307,45 @@ class _DivisionPanel extends StatelessWidget {
   Widget build(BuildContext context) {
     final sorted = [...items]..sort((a, b) => a.division.compareTo(b.division));
     return GlassPanel(
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
+      padding: const EdgeInsets.fromLTRB(14, 10, 14, 6),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
             title,
-            style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+            style: const TextStyle(
+              color: AppColors.textMuted,
+              fontSize: 11.5,
+              fontWeight: FontWeight.w600,
+            ),
           ),
-          const SizedBox(height: 4),
+          const SizedBox(height: 2),
           for (final item in sorted)
             Padding(
-              padding: const EdgeInsets.symmetric(vertical: 8),
+              padding: const EdgeInsets.symmetric(vertical: 7),
               child: Row(
                 children: [
                   Container(
-                    width: 26,
-                    height: 26,
+                    width: 24,
+                    height: 24,
                     alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: AppColors.accent.withValues(alpha: 0.08),
+                    decoration: const BoxDecoration(
+                      color: AppColors.surfaceHigh,
                       shape: BoxShape.circle,
                     ),
                     child: Text(
                       '${item.division}',
                       style: const TextStyle(
-                        color: AppColors.accent,
+                        color: AppColors.textMuted,
                         fontSize: 11,
-                        fontWeight: FontWeight.w700,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
                   ),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
-                      item.name.trim().isEmpty ? '未命名' : item.name,
+                      item.name.trim().isEmpty ? tr('未命名') : item.name,
                       style: const TextStyle(fontSize: 12.5),
                     ),
                   ),
@@ -387,7 +368,7 @@ class _DirectoryLockedScreen extends StatelessWidget {
         backgroundColor: Colors.transparent,
         body: SafeArea(
           child: Padding(
-            padding: const EdgeInsets.all(20),
+            padding: const EdgeInsets.all(16),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -395,16 +376,10 @@ class _DirectoryLockedScreen extends StatelessWidget {
                   onPressed: () => Navigator.of(context).maybePop(),
                   icon: const Icon(Icons.arrow_back_rounded),
                 ),
-                const SizedBox(height: 18),
-                const GlassPanel(
-                  child: Text(
-                    '当前角色不能查看军团头衔或分栏资料。',
-                    style: TextStyle(
-                      color: AppColors.textMuted,
-                      fontSize: 13,
-                      height: 1.5,
-                    ),
-                  ),
+                const SizedBox(height: 14),
+                EmptyState(
+                  icon: Icons.lock_outline_rounded,
+                  title: tr('当前角色不能查看军团头衔或分栏资料。'),
                 ),
               ],
             ),

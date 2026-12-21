@@ -6,6 +6,8 @@ import 'app.dart';
 import 'core/theme/app_theme.dart';
 import 'data/app_services.dart';
 import 'state/session_controller.dart';
+import 'l10n/l10n.dart';
+import 'l10n/language_controller.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -18,6 +20,7 @@ Future<void> main() async {
       systemNavigationBarIconBrightness: Brightness.light,
     ),
   );
+  await loadSavedLanguage();
   try {
     final services = await AppServices.bootstrap();
     runApp(
@@ -56,13 +59,15 @@ class StartupFailureApp extends StatelessWidget {
                     size: 46,
                   ),
                   const SizedBox(height: 18),
-                  const Text(
-                    '本机主机启动失败',
+                  Text(
+                    tr('本机主机启动失败'),
                     style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700),
                   ),
                   const SizedBox(height: 8),
-                  const Text(
-                    'EVE Legion 需要先启动本机 SQLite 主机。请重新打开应用；如果问题持续，请检查应用数据和存储空间。',
+                  Text(
+                    tr(
+                      'EVE Legion 需要先启动本机 SQLite 主机。请重新打开应用；如果问题持续，请检查应用数据和存储空间。',
+                    ),
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       color: AppColors.textMuted,

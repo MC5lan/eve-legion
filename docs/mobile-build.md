@@ -50,7 +50,7 @@ cd eve-legion
 flutter pub get
 flutter analyze apps/mobile packages/eve_client
 dart analyze apps/host packages/eve_core packages/eve_host
-dart test packages/eve_core packages/eve_host packages/eve_client apps/mobile/test
+dart test packages/eve_core packages/eve_host packages/eve_client apps/mobile/test   # 当前 71 个测试
 dart run apps/mobile/tool/local_host_smoke.dart
 dart run apps/mobile/tool/ssh_key_smoke.dart
 dart run apps/mobile/tool/fuzzwork_smoke.dart
@@ -98,3 +98,9 @@ CI 默认使用仓库内置的公开 EVE client id；若设置了 GitHub variabl
 ## 本机环境限制
 
 当前开发环境是 Android ARM64 proot，安装的 Flutter SDK 是 Linux x64，无法直接执行 `flutter`。因此本仓库中的 Flutter 源码、资源与平台工程通过 `dart analyze`、模板生成及 GitHub Actions 的 Android/iOS 构建验证；后续构建可在 CI 或带可用 Flutter 工具链的机器上完成。
+
+## 真实图片与语言
+
+- App 使用 `images.evetech.net` 的公开图片（军团徽标、角色头像、物品/建筑图标），并缓存到应用支持目录的 `eve_legion/eve_images/`；不需要额外配置或密钥，Android 清单已声明 INTERNET 权限。
+- 中英文文案随包内置（`apps/mobile/lib/l10n/translations_en.dart`），无需 Flutter 生成步骤；新增中文界面字符串时需同时调用 `tr()`/`trf()` 并在英文词典补充对应条目，`apps/mobile/test/l10n_test.dart` 会校验占位符与空翻译。
+- 本版本 App 版本为 `0.1.1+2`（Android versionCode 2）。

@@ -8,8 +8,10 @@ import '../../core/utils/format.dart';
 import '../../state/data_providers.dart';
 import '../../state/session_controller.dart';
 import '../widgets/atoms.dart';
+import '../widgets/eve_image.dart';
 import '../widgets/space_backdrop.dart';
 import 'member_permissions_screen.dart';
+import '../../l10n/l10n.dart';
 
 class WorkspaceAdminScreen extends ConsumerStatefulWidget {
   const WorkspaceAdminScreen({super.key});
@@ -20,7 +22,15 @@ class WorkspaceAdminScreen extends ConsumerStatefulWidget {
 }
 
 class _WorkspaceAdminScreenState extends ConsumerState<WorkspaceAdminScreen> {
+  final _searchController = TextEditingController();
+  String _query = '';
   bool _creatingInvite = false;
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -48,35 +58,34 @@ class _WorkspaceAdminScreenState extends ConsumerState<WorkspaceAdminScreen> {
                 Row(
                   children: [
                     IconButton(
-                      tooltip: '返回',
+                      tooltip: tr('返回'),
+                      visualDensity: VisualDensity.compact,
                       onPressed: () => Navigator.of(context).maybePop(),
                       icon: const Icon(Icons.arrow_back_rounded),
                     ),
-                    const SizedBox(width: 4),
-                    const Expanded(
+                    const SizedBox(width: 2),
+                    Expanded(
                       child: Text(
-                        '工作区管理',
-                        style: TextStyle(
-                          fontSize: 24,
-                          fontWeight: FontWeight.w700,
-                        ),
+                        tr('工作区管理'),
+                        style: Theme.of(context).textTheme.headlineSmall,
                       ),
                     ),
                   ],
                 ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(8, 0, 8, 18),
-                  child: Text(
-                    '${workspace.ticker} · ${workspace.corporationName}。邀请管理员、查看成员，并设置只针对单个模块的例外授权。',
-                    style: const TextStyle(
-                      color: AppColors.textMuted,
-                      fontSize: 12.5,
-                      height: 1.5,
-                    ),
+                const SizedBox(height: 2),
+                Text(
+                  trf('{0} · {1}。邀请管理员、查看成员，并设置只针对单个模块的例外授权。', [
+                    workspace.ticker,
+                    workspace.corporationName,
+                  ]),
+                  style: const TextStyle(
+                    color: AppColors.textMuted,
+                    fontSize: 12,
+                    height: 1.45,
                   ),
                 ),
+                const SizedBox(height: 14),
                 GlassPanel(
-                  glowColor: AppColors.secondary,
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
@@ -98,12 +107,12 @@ class _WorkspaceAdminScreenState extends ConsumerState<WorkspaceAdminScreen> {
                             ),
                           ),
                           const SizedBox(width: 11),
-                          const Expanded(
+                          Expanded(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  '邀请新成员',
+                                  tr('邀请新成员'),
                                   style: TextStyle(
                                     fontWeight: FontWeight.w700,
                                     fontSize: 15,
@@ -111,7 +120,7 @@ class _WorkspaceAdminScreenState extends ConsumerState<WorkspaceAdminScreen> {
                                 ),
                                 SizedBox(height: 3),
                                 Text(
-                                  '邀请码一次性使用，过期时间会在创建后显示。',
+                                  tr('邀请码一次性使用，过期时间会在创建后显示。'),
                                   style: TextStyle(
                                     color: AppColors.textMuted,
                                     fontSize: 11.5,
@@ -123,8 +132,10 @@ class _WorkspaceAdminScreenState extends ConsumerState<WorkspaceAdminScreen> {
                         ],
                       ),
                       const SizedBox(height: 12),
-                      const Text(
-                        '管理员邀请会授予工作区管理能力：邀请、设置例外授权、查看和撤销数据源；它不会改变游戏角色决定的默认数据可见范围。对方仍需要自己的 EVE 登录，远程主机还需要自己的 SSH 访问。',
+                      Text(
+                        tr(
+                          '管理员邀请会授予工作区管理能力：邀请、设置例外授权、查看和撤销数据源；它不会改变游戏角色决定的默认数据可见范围。对方仍需要自己的 EVE 登录，远程主机还需要自己的 SSH 访问。',
+                        ),
                         style: TextStyle(
                           color: AppColors.textMuted,
                           fontSize: 11.5,
@@ -139,7 +150,7 @@ class _WorkspaceAdminScreenState extends ConsumerState<WorkspaceAdminScreen> {
                               ? null
                               : () => _createInvite(asAdmin: true),
                           icon: const Icon(Icons.admin_panel_settings_outlined),
-                          label: const Text('创建管理员邀请'),
+                          label: Text(tr('创建管理员邀请')),
                         ),
                       ),
                       const SizedBox(height: 9),
@@ -150,55 +161,72 @@ class _WorkspaceAdminScreenState extends ConsumerState<WorkspaceAdminScreen> {
                               ? null
                               : () => _createInvite(asAdmin: false),
                           icon: const Icon(Icons.group_add_outlined),
-                          label: const Text('创建成员邀请'),
+                          label: Text(tr('创建成员邀请')),
                         ),
                       ),
                     ],
                   ),
                 ),
-                const SizedBox(height: 24),
-                Row(
-                  children: [
-                    const Expanded(
-                      child: SectionLabel('MEMBERS & PERMISSIONS'),
-                    ),
-                    IconButton(
-                      visualDensity: VisualDensity.compact,
-                      tooltip: '刷新成员',
-                      onPressed: () => ref.invalidate(workspaceMembersProvider),
-                      icon: const Icon(Icons.refresh_rounded, size: 18),
-                      color: AppColors.textMuted,
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 6),
-                const Text(
-                  '点开成员可以查看每个数据模块的可见性，并设置“跟随游戏角色 / 允许 / 拒绝”例外。',
-                  style: TextStyle(
+                const SizedBox(height: 18),
+                SectionTitle(
+                  tr('工作区成员'),
+                  trailing: IconButton(
+                    visualDensity: VisualDensity.compact,
+                    tooltip: tr('刷新成员'),
+                    onPressed: () => ref.invalidate(workspaceMembersProvider),
+                    icon: const Icon(Icons.refresh_rounded, size: 18),
                     color: AppColors.textMuted,
-                    fontSize: 11.5,
-                    height: 1.5,
                   ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  tr('点开成员可以查看每个数据模块的可见性，并设置“跟随游戏角色 / 允许 / 拒绝”例外。'),
+                  style: const TextStyle(
+                    color: AppColors.textMuted,
+                    fontSize: 12,
+                    height: 1.45,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                AppSearchField(
+                  controller: _searchController,
+                  hintText: tr('搜索成员姓名、ID 或角色'),
+                  onChanged: (value) => setState(() => _query = value),
                 ),
                 const SizedBox(height: 12),
                 membersAsync.when(
                   data: (members) {
                     if (members.isEmpty) {
-                      return const GlassPanel(
-                        child: Text(
-                          '还没有工作区成员。',
-                          style: TextStyle(
-                            color: AppColors.textMuted,
-                            fontSize: 12.5,
-                          ),
-                        ),
+                      return EmptyState(
+                        icon: Icons.group_outlined,
+                        title: tr('还没有工作区成员。'),
+                      );
+                    }
+                    final query = _query.trim().toLowerCase();
+                    final filtered = [
+                      for (final member in members)
+                        if (query.isEmpty ||
+                            [
+                              member.characterName,
+                              member.accountId,
+                              member.characterId,
+                              ...member.gameRoles,
+                            ].any(
+                              (field) => field.toLowerCase().contains(query),
+                            ))
+                          member,
+                    ];
+                    if (filtered.isEmpty) {
+                      return EmptyState(
+                        icon: Icons.search_off_rounded,
+                        title: tr('没有匹配的成员'),
                       );
                     }
                     return Column(
                       children: [
-                        for (final member in members)
+                        for (final member in filtered)
                           Padding(
-                            padding: const EdgeInsets.only(bottom: 9),
+                            padding: const EdgeInsets.only(bottom: 8),
                             child: _WorkspaceMemberCard(
                               member: member,
                               isCurrent: member.accountId == currentAccountId,
@@ -220,8 +248,8 @@ class _WorkspaceAdminScreenState extends ConsumerState<WorkspaceAdminScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text(
-                          '成员列表读取失败',
+                        Text(
+                          tr('成员列表读取失败'),
                           style: TextStyle(
                             color: AppColors.danger,
                             fontWeight: FontWeight.w700,
@@ -231,7 +259,7 @@ class _WorkspaceAdminScreenState extends ConsumerState<WorkspaceAdminScreen> {
                         Text(
                           error is HostApiException
                               ? error.message
-                              : '主机暂时没有响应。',
+                              : tr('主机暂时没有响应。'),
                           style: const TextStyle(
                             color: AppColors.textMuted,
                             fontSize: 12,
@@ -241,7 +269,7 @@ class _WorkspaceAdminScreenState extends ConsumerState<WorkspaceAdminScreen> {
                         TextButton(
                           onPressed: () =>
                               ref.invalidate(workspaceMembersProvider),
-                          child: const Text('重试'),
+                          child: Text(tr('重试')),
                         ),
                       ],
                     ),
@@ -295,12 +323,12 @@ class _WorkspaceAdminScreenState extends ConsumerState<WorkspaceAdminScreen> {
     await showDialog<void>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: Text(asAdmin ? '管理员邀请码' : '成员邀请码'),
+        title: Text(asAdmin ? tr('管理员邀请码') : tr('成员邀请码')),
         content: SingleChildScrollView(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('把邀请码发给对方。对方在 App 的“选择军团工作区”页面使用邀请码加入。'),
+              Text(tr('把邀请码发给对方。对方在 App 的“选择军团工作区”页面使用邀请码加入。')),
               const SizedBox(height: 14),
               Container(
                 width: double.infinity,
@@ -322,7 +350,9 @@ class _WorkspaceAdminScreenState extends ConsumerState<WorkspaceAdminScreen> {
               ),
               const SizedBox(height: 12),
               Text(
-                '有效期至 ${formatDateTime(invite.expiresAt)}。邀请码只显示这一次，主机只保存它的哈希。',
+                trf('有效期至 {0}。邀请码只显示这一次，主机只保存它的哈希。', [
+                  formatDateTime(invite.expiresAt),
+                ]),
                 style: const TextStyle(
                   color: AppColors.textMuted,
                   fontSize: 11.5,
@@ -331,8 +361,8 @@ class _WorkspaceAdminScreenState extends ConsumerState<WorkspaceAdminScreen> {
               ),
               if (asAdmin) ...[
                 const SizedBox(height: 10),
-                const Text(
-                  '对方加入后成为工作区管理员；数据可见范围仍以对方的 EVE 游戏角色为准。',
+                Text(
+                  tr('对方加入后成为工作区管理员；数据可见范围仍以对方的 EVE 游戏角色为准。'),
                   style: TextStyle(
                     color: AppColors.amber,
                     fontSize: 11.5,
@@ -349,14 +379,14 @@ class _WorkspaceAdminScreenState extends ConsumerState<WorkspaceAdminScreen> {
               await Clipboard.setData(ClipboardData(text: invite.code));
               if (dialogContext.mounted) {
                 Navigator.pop(dialogContext);
-                _showMessage('邀请码已复制。');
+                _showMessage(tr('邀请码已复制。'));
               }
             },
-            child: const Text('复制邀请码'),
+            child: Text(tr('复制邀请码')),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('完成'),
+            child: Text(tr('完成')),
           ),
         ],
       ),
@@ -387,46 +417,43 @@ class _WorkspaceMemberCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final visibleRoles = [for (final role in member.gameRoles) role]..sort();
     return Material(
-      color: AppColors.surface.withValues(alpha: 0.72),
+      color: AppColors.surface,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(18),
-        side: BorderSide(
-          color: member.isAdmin
-              ? AppColors.secondary.withValues(alpha: 0.28)
-              : AppColors.line,
-        ),
+        borderRadius: BorderRadius.circular(14),
+        side: const BorderSide(color: AppColors.line),
       ),
       child: InkWell(
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(14),
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(14, 12, 8, 12),
+          padding: const EdgeInsets.fromLTRB(12, 10, 6, 10),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Container(
-                width: 40,
-                height: 40,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: AppColors.secondary.withValues(alpha: 0.10),
-                  border: Border.all(
-                    color: AppColors.secondary.withValues(alpha: 0.25),
+              EvePortrait(
+                characterId: member.characterId,
+                size: 40,
+                fallback: Container(
+                  width: 40,
+                  height: 40,
+                  alignment: Alignment.center,
+                  decoration: const BoxDecoration(
+                    color: AppColors.surfaceHigh,
+                    shape: BoxShape.circle,
                   ),
-                ),
-                child: Text(
-                  member.characterName.isEmpty
-                      ? '?'
-                      : member.characterName[0].toUpperCase(),
-                  style: const TextStyle(
-                    color: AppColors.secondary,
-                    fontWeight: FontWeight.w800,
-                    fontSize: 15,
+                  child: Text(
+                    member.characterName.isEmpty
+                        ? '?'
+                        : member.characterName[0].toUpperCase(),
+                    style: const TextStyle(
+                      color: AppColors.textMuted,
+                      fontWeight: FontWeight.w700,
+                      fontSize: 15,
+                    ),
                   ),
                 ),
               ),
-              const SizedBox(width: 11),
+              const SizedBox(width: 10),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -445,17 +472,20 @@ class _WorkspaceMemberCard extends StatelessWidget {
                           ),
                         ),
                         if (member.isAdmin)
-                          const Pill(label: '管理员', color: AppColors.secondary),
+                          Pill(label: tr('管理员'), color: AppColors.secondary),
                         if (isCurrent) ...[
                           const SizedBox(width: 5),
-                          const Pill(label: '我', color: AppColors.accent),
+                          Pill(label: tr('我'), color: AppColors.accent),
                         ],
                       ],
                     ),
                     const SizedBox(height: 5),
                     Text(
-                      '可见 ${member.effectiveModules.length} 个模块 · 加入于 ${formatRelative(member.joinedAt)}'
-                      '${member.isCorpMember ? '' : ' · 非军团成员'}',
+                      trf('可见 {0} 个模块 · 加入于 {1}{2}', [
+                        member.effectiveModules.length,
+                        formatRelative(member.joinedAt),
+                        member.isCorpMember ? '' : tr(' · 非军团成员'),
+                      ]),
                       style: const TextStyle(
                         color: AppColors.textMuted,
                         fontSize: 10.5,
@@ -515,9 +545,9 @@ class _NotAdminScreen extends StatelessWidget {
                   icon: const Icon(Icons.arrow_back_rounded),
                 ),
                 const SizedBox(height: 18),
-                const GlassPanel(
+                GlassPanel(
                   child: Text(
-                    '只有工作区管理员可以邀请成员和设置例外授权。',
+                    tr('只有工作区管理员可以邀请成员和设置例外授权。'),
                     style: TextStyle(
                       color: AppColors.textMuted,
                       fontSize: 13,

@@ -11,6 +11,7 @@ import '../../state/session_controller.dart';
 import '../widgets/atoms.dart';
 import '../widgets/module_locked.dart';
 import '../widgets/space_backdrop.dart';
+import '../../l10n/l10n.dart';
 
 /// Recent corporation wallet journal entries across the seven wallet divisions.
 ///
@@ -26,6 +27,10 @@ class WalletLedgerScreen extends ConsumerStatefulWidget {
 class _WalletLedgerScreenState extends ConsumerState<WalletLedgerScreen> {
   static const _pageSize = 100;
 
+  final _searchController = TextEditingController();
+  Timer? _debounce;
+  String _query = '';
+
   String? _loadedWorkspaceId;
   int? _division;
   List<HostWalletJournalEntry> _items = <HostWalletJournalEntry>[];
@@ -40,12 +45,19 @@ class _WalletLedgerScreenState extends ConsumerState<WalletLedgerScreen> {
   bool get _hasMore => !_exhausted && _items.length < _total;
 
   @override
+  void dispose() {
+    _debounce?.cancel();
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final session = ref.watch(sessionControllerProvider);
     final workspace = session.workspace;
     if (workspace == null) return const SizedBox.shrink();
     if (!workspace.canView('wallets')) {
-      return ModuleLocked(title: '钱包流水', roles: workspace.gameRoles);
+      return ModuleLocked(title: tr('钱包流水'), roles: workspace.gameRoles);
     }
 
     final divisions =
@@ -91,22 +103,23 @@ class _WalletLedgerScreenState extends ConsumerState<WalletLedgerScreen> {
                         Row(
                           children: [
                             IconButton(
-                              tooltip: '返回',
+                              tooltip: tr('返回'),
+                              visualDensity: VisualDensity.compact,
                               onPressed: () => Navigator.of(context).maybePop(),
                               icon: const Icon(Icons.arrow_back_rounded),
                             ),
-                            const SizedBox(width: 4),
-                            const Expanded(
+                            const SizedBox(width: 2),
+                            Expanded(
                               child: Text(
-                                '钱包流水',
-                                style: TextStyle(
-                                  fontSize: 24,
-                                  fontWeight: FontWeight.w700,
-                                ),
+                                tr('钱包流水'),
+                                style: Theme.of(context)
+                                    .textTheme
+                                    .headlineSmall,
                               ),
                             ),
                             IconButton(
-                              tooltip: '刷新',
+                              tooltip: tr('刷新'),
+                              visualDensity: VisualDensity.compact,
                               onPressed: _loading
                                   ? null
                                   : () => unawaited(_reload()),
@@ -114,23 +127,28 @@ class _WalletLedgerScreenState extends ConsumerState<WalletLedgerScreen> {
                             ),
                           ],
                         ),
-                        const Padding(
-                          padding: EdgeInsets.fromLTRB(8, 0, 8, 14),
-                          child: Text(
-                            '最近 30 天的军团钱包流水。金额为 ISK，负数为支出；可按钱包分栏筛选。',
-                            style: TextStyle(
-                              color: AppColors.textMuted,
-                              fontSize: 12.5,
-                              height: 1.5,
-                            ),
+                        const SizedBox(height: 2),
+                        Text(
+                          tr('最近 30 天的军团钱包流水。金额为 ISK，负数为支出；可按钱包分栏筛选。'),
+                          style: const TextStyle(
+                            color: AppColors.textMuted,
+                            fontSize: 12,
+                            height: 1.45,
                           ),
                         ),
+                        const SizedBox(height: 12),
+                        AppSearchField(
+                          controller: _searchController,
+                          hintText: tr('搜索流水、原因、描述或金额'),
+                          onChanged: _onSearchChanged,
+                        ),
+                        const SizedBox(height: 10),
                         SingleChildScrollView(
                           scrollDirection: Axis.horizontal,
                           child: Row(
                             children: [
                               FilterPill(
-                                label: '全部分栏',
+                                label: tr('全部分栏'),
                                 selected: _division == null,
                                 onTap: () => _selectDivision(null),
                               ),
@@ -139,7 +157,8 @@ class _WalletLedgerScreenState extends ConsumerState<WalletLedgerScreen> {
                                   padding: const EdgeInsets.only(left: 7),
                                   child: FilterPill(
                                     label:
-                                        walletNames[division] ?? '分栏 $division',
+                                        walletNames[division] ??
+                                        trf('分栏 {0}', [division]),
                                     selected: _division == division,
                                     onTap: () => _selectDivision(division),
                                   ),
@@ -151,17 +170,18 @@ class _WalletLedgerScreenState extends ConsumerState<WalletLedgerScreen> {
                           const SizedBox(height: 12),
                           Text(
                             _items.length < _total
-                                ? '共 $_total 条 · 已加载 ${_items.length} 条'
-                                : '共 $_total 条',
+                                ? trf('共 {0} 条 · 已加载 {1} 条', [
+                                    _total,
+                                    _items.length,
+                                  ])
+                                : trf('共 {0} 条', [_total]),
                             style: const TextStyle(
                               color: AppColors.textFaint,
                               fontSize: 10.5,
                             ),
                           ),
                         ],
-                        const SizedBox(height: 12),
-                        const SectionLabel('WALLET JOURNAL'),
-                        const SizedBox(height: 8),
+                        const SizedBox(height: 10),
                       ],
                     ),
                   ),
@@ -188,8 +208,8 @@ class _WalletLedgerScreenState extends ConsumerState<WalletLedgerScreen> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const Text(
-                              '钱包流水读取失败',
+                            Text(
+                              tr('钱包流水读取失败'),
                               style: TextStyle(
                                 color: AppColors.danger,
                                 fontWeight: FontWeight.w700,
@@ -209,7 +229,7 @@ class _WalletLedgerScreenState extends ConsumerState<WalletLedgerScreen> {
                               onPressed: _loading
                                   ? null
                                   : () => unawaited(_reload()),
-                              child: const Text('重试'),
+                              child: Text(tr('重试')),
                             ),
                           ],
                         ),
@@ -217,18 +237,18 @@ class _WalletLedgerScreenState extends ConsumerState<WalletLedgerScreen> {
                     ),
                   )
                 else if (_items.isEmpty)
-                  const SliverToBoxAdapter(
+                  SliverToBoxAdapter(
                     child: Padding(
-                      padding: EdgeInsets.symmetric(horizontal: 16),
-                      child: GlassPanel(
-                        child: Text(
-                          '还没有同步到钱包流水。拥有 Accountant / Junior Accountant 角色的数据源完成同步后，这里会显示最近 30 天的军团钱包流水。',
-                          style: TextStyle(
-                            color: AppColors.textMuted,
-                            fontSize: 12.5,
-                            height: 1.55,
-                          ),
-                        ),
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      child: EmptyState(
+                        icon: _query.trim().isNotEmpty
+                            ? Icons.search_off_rounded
+                            : Icons.receipt_long_outlined,
+                        title: _query.trim().isNotEmpty
+                            ? tr('没有匹配的流水')
+                            : tr(
+                                '还没有同步到钱包流水。拥有 Accountant / Junior Accountant 角色的数据源完成同步后，这里会显示最近 30 天的军团钱包流水。',
+                              ),
                       ),
                     ),
                   )
@@ -262,14 +282,14 @@ class _WalletLedgerScreenState extends ConsumerState<WalletLedgerScreen> {
                               width: double.infinity,
                               child: OutlinedButton(
                                 onPressed: () => unawaited(_loadMore()),
-                                child: const Text('加载更多'),
+                                child: Text(tr('加载更多')),
                               ),
                             )
                           else
-                            const Padding(
+                            Padding(
                               padding: EdgeInsets.symmetric(vertical: 8),
                               child: Text(
-                                '已显示全部流水',
+                                tr('已显示全部流水'),
                                 style: TextStyle(
                                   color: AppColors.textFaint,
                                   fontSize: 10.5,
@@ -286,6 +306,22 @@ class _WalletLedgerScreenState extends ConsumerState<WalletLedgerScreen> {
         ),
       ),
     );
+  }
+
+  void _onSearchChanged(String value) {
+    setState(() {
+      _query = value;
+      _items = [];
+      _total = 0;
+      _loading = true;
+      _loadingMore = false;
+      _exhausted = false;
+      _error = null;
+    });
+    _debounce?.cancel();
+    _debounce = Timer(const Duration(milliseconds: 350), () {
+      if (mounted) unawaited(_reload());
+    });
   }
 
   void _scheduleReload() {
@@ -315,6 +351,7 @@ class _WalletLedgerScreenState extends ConsumerState<WalletLedgerScreen> {
     final workspace = ref.read(sessionControllerProvider).workspace;
     if (workspace == null || workspace.id != _loadedWorkspaceId) return;
     final division = _division;
+    final query = _query.trim();
     final serial = ++_serial;
     if (mounted) {
       setState(() {
@@ -327,11 +364,17 @@ class _WalletLedgerScreenState extends ConsumerState<WalletLedgerScreen> {
       final page = await ref
           .read(appServicesProvider)
           .host
-          .walletJournal(workspace.id, division: division, limit: _pageSize);
+          .walletJournal(
+            workspace.id,
+            division: division,
+            limit: _pageSize,
+            q: query,
+          );
       if (!mounted ||
           serial != _serial ||
           workspace.id != _loadedWorkspaceId ||
-          division != _division) {
+          division != _division ||
+          query != _query.trim()) {
         return;
       }
       setState(() {
@@ -346,7 +389,8 @@ class _WalletLedgerScreenState extends ConsumerState<WalletLedgerScreen> {
       if (!mounted ||
           serial != _serial ||
           workspace.id != _loadedWorkspaceId ||
-          division != _division) {
+          division != _division ||
+          query != _query.trim()) {
         return;
       }
       setState(() {
@@ -360,6 +404,7 @@ class _WalletLedgerScreenState extends ConsumerState<WalletLedgerScreen> {
   Future<void> _loadMore() async {
     final workspace = ref.read(sessionControllerProvider).workspace;
     final division = _division;
+    final query = _query.trim();
     if (workspace == null ||
         workspace.id != _loadedWorkspaceId ||
         _loading ||
@@ -382,8 +427,12 @@ class _WalletLedgerScreenState extends ConsumerState<WalletLedgerScreen> {
             division: division,
             limit: _pageSize,
             offset: _items.length,
+            q: query,
           );
-      if (!mounted || serial != _serial || workspace.id != _loadedWorkspaceId) {
+      if (!mounted ||
+          serial != _serial ||
+          workspace.id != _loadedWorkspaceId ||
+          query != _query.trim()) {
         return;
       }
       setState(() {
@@ -403,7 +452,7 @@ class _WalletLedgerScreenState extends ConsumerState<WalletLedgerScreen> {
 
   String _describeError(Object error) {
     if (error is HostApiException) return error.message;
-    return '钱包流水读取失败，请稍后重试。';
+    return tr('钱包流水读取失败，请稍后重试。');
   }
 
   void _showMessage(String message) {
@@ -436,8 +485,7 @@ class _JournalEntryCard extends StatelessWidget {
         : entry.description;
     final reason = entry.reason?.trim();
     return GlassPanel(
-      radius: 16,
-      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -454,7 +502,7 @@ class _JournalEntryCard extends StatelessWidget {
                       color: AppColors.accent,
                     ),
                     Pill(
-                      label: walletName ?? '分栏 ${entry.division}',
+                      label: walletName ?? trf('分栏 {0}', [entry.division]),
                       color: AppColors.textMuted,
                     ),
                   ],
@@ -500,7 +548,7 @@ class _JournalEntryCard extends StatelessWidget {
                   if (entry.balance != null) ...[
                     const SizedBox(height: 3),
                     Text(
-                      '余额 ${formatIsk(entry.balance!)}',
+                      trf('余额 {0}', [formatIsk(entry.balance!)]),
                       style: const TextStyle(
                         color: AppColors.textFaint,
                         fontSize: 10,
@@ -514,7 +562,7 @@ class _JournalEntryCard extends StatelessWidget {
           if (reason != null && reason.isNotEmpty) ...[
             const SizedBox(height: 8),
             Text(
-              '原因：$reason',
+              trf('原因：{0}', [reason]),
               style: const TextStyle(
                 color: AppColors.textMuted,
                 fontSize: 10.5,
