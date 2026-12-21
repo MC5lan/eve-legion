@@ -1,0 +1,37 @@
+[✓] Flutter (Channel stable, 3.50.3, on macOS 15.8.3 24H241 darwin-arm64, locale en-US) [7.5s]
+    • Flutter version 3.50.3 on channel stable at /Users/runner/hostedtoolcache/flutter/stable-3.50.3-arm64/flutter
+    • Upstream repository https://github.com/flutter/flutter.git
+    • Framework revision 493b58a7f9 (11 days ago), 2026-12-10 11:52:49 -0800
+    • Engine revision 9512202666
+    • Dart version 3.14.3
+    • DevTools version 2.61.0
+    • Feature flags: enable-web, enable-linux-desktop, enable-macos-desktop, enable-windows-desktop, enable-android, enable-ios, cli-animations, enable-native-assets, enable-record-use, enable-swift-package-manager, omit-legacy-version-file, enable-lldb-debugging, enable-uiscene-migration
+
+[!] Android toolchain - develop for Android devices (Android SDK version 37.0.0) [12.2s]
+    • Android SDK at /Users/runner/Library/Android/sdk
+    • Emulator version 37.3.10.0 (build_id 16970787) (CL:N/A)
+    • Platform android-38.0-beta1, build-tools 37.0.0
+    • ANDROID_HOME = /Users/runner/Library/Android/sdk
+    • ANDROID_SDK_ROOT = /Users/runner/Library/Android/sdk
+    • Java binary at: /Users/runner/hostedtoolcache/Java_Temurin-Hotspot_jdk/21.0.13-100000002.0/arm64/Contents/Home/bin/java
+      This JDK is specified by the JAVA_HOME environment variable.
+      To manually set the JDK path, use: `flutter config --jdk-dir="path/to/jdk"`.
+    • Java version OpenJDK Runtime Environment Temurin-21.0.13.1+2 (build 21.0.13.1+2-LTS)
+    ! Some Android licenses not accepted. To resolve this, run: flutter doctor --android-licenses
+
+[✓] Xcode - develop for iOS and macOS (Xcode 16.4) [12.4s]
+    • Xcode at /Applications/Xcode_16.4.app/Contents/Developer
+    • Build 16F6
+    • CocoaPods version 1.17.0
+
+[✓] Chrome - develop for the web [20ms]
+    • Chrome at /Applications/Google Chrome.app/Contents/MacOS/Google Chrome
+
+[✓] Connected device (2 available) [11.5s]
+    • macOS (desktop) • macos  • darwin-arm64   • macOS 15.8.3 24H241 darwin-arm64
+    • Chrome (web)    • chrome • web-javascript • Google Chrome 159.0.8154.59
+
+[✓] Network resources [461ms]
+    • All expected network resources are available.
+
+! Doctor found issues in 1 category.
