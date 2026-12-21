@@ -1,10 +1,12 @@
 # EVE Legion
 
-EVE Online 军团管理系统的第一版实现仓库。
+[![CI](https://github.com/MC5lan/eve-legion/actions/workflows/ci.yml/badge.svg)](https://github.com/MC5lan/eve-legion/actions/workflows/ci.yml)
+
+EVE Online 军团管理系统的第一版实现仓库：https://github.com/MC5lan/eve-legion
 
 核心方向：**本地优先 + 可选 SSH 远程共享主机**。同一个 Dart 主机内核既可以在手机 App 内运行，也可以作为独立服务运行在可 SSH 登录的主机上；Flutter App 通过本机回环或 SSH 本地端口转发访问它。
 
-当前状态：核心 Dart 包、主机认证/工作区/同步 API 和本地嵌入模式已实现；Flutter 客户端已有登录、工作区、成员（含游戏角色/头衔）、钱包（含分栏名称、最近 30 天流水与市场交易）、系统告警、带名称/位置与 Jita 估值的资产列表、建筑与燃料预警及权限界面，支持主机同步刷新成员资格与游戏角色快照、管理员创建邀请码和成员模块级例外授权，并可通过 App 生成 SSH 密钥、固定主机指纹、建立本地端口转发来连接远程主机。Android/iOS 原生工程已生成。真实 EVE 开发者应用联调、真实远程主机的多管理员验收、CI 双端构建尚未完成。详细设计见 [docs/architecture.md](docs/architecture.md)，进度见 [docs/progress.md](docs/progress.md)，移动端构建见 [docs/mobile-build.md](docs/mobile-build.md)，真机验收见 [docs/acceptance.md](docs/acceptance.md)。
+当前状态：核心 Dart 包、主机认证/工作区/同步 API 和本地嵌入模式已实现；Flutter 客户端已有登录、工作区、成员（含游戏角色/头衔）、钱包（含分栏名称、最近 30 天流水与市场交易）、系统告警、带名称/位置与 Jita 估值的资产列表、建筑与燃料预警及权限界面，支持主机同步刷新成员资格与游戏角色快照、管理员创建邀请码和成员模块级例外授权，并可通过 App 生成 SSH 密钥、固定主机指纹、建立本地端口转发来连接远程主机。Android/iOS 原生工程已生成。GitHub Actions 已实际通过主机构建/测试、Android release APK 与 iOS 无签名 release 构建，Android 测试 APK 发布在 `ci-apk` 分支。真实 EVE 交互登录/军团数据联调、真实远程主机的多管理员验收和 App 内 WebView 真机验证尚未完成。详细设计见 [docs/architecture.md](docs/architecture.md)，进度见 [docs/progress.md](docs/progress.md)，移动端构建见 [docs/mobile-build.md](docs/mobile-build.md)，真机验收见 [docs/acceptance.md](docs/acceptance.md)。
 
 ## 目标
 
@@ -35,3 +37,7 @@ FLUTTER_ROOT=/path/to/flutter dart run apps/mobile/tool/eve_public_smoke.dart
 ```
 
 移动端构建命令、EVE 开发者应用配置和原生工程说明见 [docs/mobile-build.md](docs/mobile-build.md)。
+
+## Android 测试包
+
+CI 每次成功构建 main 后，会把测试 APK、校验和与构建信息发布到 `ci-apk` 分支的 `.ci-apk/` 目录。可直接下载 [eve-legion.apk](https://github.com/MC5lan/eve-legion/raw/ci-apk/.ci-apk/eve-legion.apk)。这是使用仓库默认 debug 签名的 release 测试包，不是商店发布包。

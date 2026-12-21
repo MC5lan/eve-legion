@@ -13,6 +13,14 @@
 - 真实 ESI 公共名称接口和真实 EVE JWKS 可访问；Fuzzwork Jita 价格源可访问。
 - 钱包流水/交易、资产、成员、头衔、分栏、建筑、同步状态与系统告警均有主机或客户端测试覆盖。
 
+## GitHub Actions 已验证
+
+- Run `50789757721`（commit `1fdf16d`）三个 job 全部成功：`core-and-host`、`android`、`ios`。
+- `core-and-host`：`flutter analyze`、全部 68 个测试、本地主机与 SSH 密钥冒烟、主机 AOT 编译通过。
+- `android`：`flutter build apk --release` 成功，APK 上传为 artifact，并发布到 `ci-apk` 分支的 `.ci-apk/eve-legion.apk`（约 67 MB；该测试包使用仓库默认 debug 签名）。
+- `ios`：`flutter build ios --release --no-codesign` 成功。
+- Android CI 使用 JDK 21；JDK 17 会导致 AGP 9.3 的 release lint 失败（`List.removeLast()` 方法缺失）。
+
 ## 构建前
 
 1. 安装 Flutter 3.50.x（开发时 3.50.3）与 Dart 3.14。
@@ -77,4 +85,4 @@ App 默认内置当前 EVE 开发者应用的公开 client id 与回调；如需
 - SSE/后台推送尚未实现；系统告警和同步状态需要手动刷新或重新进入页面。
 - 钱包交易首次回填每个分栏最多 50 页，超过部分不会继续拉取；交易保留最近 30 天。
 - SQLite 数据库文件本身未加密（EVE token 已应用层加密）。
-- 本机无法执行 Flutter，所以 Android/iOS release 构建和 WebView 真机兼容性尚未验证；CI 工作流已准备但尚未实际运行。
+- 本机无法执行 Flutter，WebView 真机兼容性尚未验证；Android/iOS release 编译已由 GitHub Actions 实际通过。

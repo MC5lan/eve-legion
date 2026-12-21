@@ -91,8 +91,10 @@ release APK 目前使用 Flutter 模板的 debug 签名，仅用于安装验证�
 - Ubuntu + JDK 21：release APK 编译，产物作为 artifact 上传。
 - macOS：release iOS 无签名编译。
 
+CI 已实际运行通过（run `50789757721`）：主机 job、Android release APK 构建和 iOS 无签名 release 构建均成功。Android 构建成功后 APK 上传为 artifact，并发布到 `ci-apk` 分支的 `.ci-apk/eve-legion.apk`（默认 debug 签名的测试包）。
+
 CI 默认使用仓库内置的公开 EVE client id；若设置了 GitHub variable `EVE_CLIENT_ID` 则覆盖它。CI 不进行真实 EVE 登录，也不使用 client secret。真实联调仍需要人工通过 EVE 登录完成授权。
 
 ## 本机环境限制
 
-当前开发环境是 Android ARM64 proot，安装的 Flutter SDK 是 Linux x64，无法直接执行 `flutter`。因此本仓库中的 Flutter 源码、资源与平台工程通过 `dart analyze`、模板生成及 macOS/Linux CI 验证；实际 APK/iOS 构建需在 CI 或带可用 Flutter 工具链的机器上完成。
+当前开发环境是 Android ARM64 proot，安装的 Flutter SDK 是 Linux x64，无法直接执行 `flutter`。因此本仓库中的 Flutter 源码、资源与平台工程通过 `dart analyze`、模板生成及 GitHub Actions 的 Android/iOS 构建验证；后续构建可在 CI 或带可用 Flutter 工具链的机器上完成。

@@ -55,6 +55,8 @@
   - EVE 回调已登记为 `eveauthlegion://sso/callback`，Android Intent Filter 与 iOS URL Types 使用同一 scheme。AppConfig 默认内置已提供的公开 client id，可用 `EVE_CLIENT_ID`/`EVE_REDIRECT_URI` 覆盖；client secret 未写入仓库或客户端。
   - Android 添加 INTERNET、仅 localhost 允许明文；iOS 添加本地网络 ATS 例外与 Keychain entitlements（flutter_secure_storage）。
   - Android launcher 名称 `EVE军团`，版本号来自 `0.1.0+1`。
+  - GitHub Actions（run 50789757721）已实际运行通过：Ubuntu 的主机分析/68 个测试/主机 AOT 编译、JDK 21 的 Android release APK 构建与 artifact 上传、macOS 的 iOS 无签名 release 构建全部成功。Android 构建同时把 APK/校验和发布到 `ci-apk` 分支。
+  - 部署构建：`tooling/host/build-linux.sh` 改为把主机所需的纯 Dart 包复制到临时 workspace 后独立编译，不要求 Flutter SDK；脚本已在本机无 Flutter 环境下验证并生成的 AOT 主机通过 `/v1/health`。
 - 工具链：Dart SDK 3.14.4 安装于本机并以测试验证。
 
 ## 当前验证
@@ -69,7 +71,7 @@ FLUTTER_ROOT=/root/tools/flutter /root/tools/dart-sdk/bin/dart run apps/mobile/t
 FLUTTER_ROOT=/root/tools/flutter /root/tools/dart-sdk/bin/dart run apps/mobile/tool/eve_public_smoke.dart
 ```
 
-当前 68 个测试通过（eve_core 30 + eve_host 23 + eve_client 10 + app 纯 Dart 5）；Flutter 客户端与所有 Dart 包 `dart analyze` 无问题；本地主机 isolate 冒烟、AOT 主机临时数据库实际启动（`/v1/health` 200、优雅退出、schema v9）与 SSH 密钥生成/OpenSSH 往返检查通过；本机 sshd 上的 SSH 隧道冒烟也通过（该冒烟需要临时启动 sshd，不随 `dart test` 自动运行）；Fuzzwork 真实价格源冒烟也通过；真实 EVE 授权端点、公共 ESI 名称接口与 JWKS 冒烟通过。Android/iOS 原生构建尚未在真实 Flutter 工具链/CI 上执行验证。
+当前 68 个测试通过（eve_core 30 + eve_host 23 + eve_client 10 + app 纯 Dart 5）；Flutter 客户端与所有 Dart 包 `dart analyze` 无问题；本地主机 isolate 冒烟、AOT 主机临时数据库实际启动（`/v1/health` 200、优雅退出、schema v9）与 SSH 密钥生成/OpenSSH 往返检查通过；本机 sshd 上的 SSH 隧道冒烟也通过（该冒烟需要临时启动 sshd，不随 `dart test` 自动运行）；Fuzzwork 真实价格源冒烟也通过；真实 EVE 授权端点、公共 ESI 名称接口与 JWKS 冒烟通过。GitHub Actions 已实际通过主机、Android release APK 和 iOS 无签名 release 构建；本机仍无法直接执行 Flutter。
 
 ## 尚未完成（下一阶段）
 
@@ -81,7 +83,7 @@ FLUTTER_ROOT=/root/tools/flutter /root/tools/dart-sdk/bin/dart run apps/mobile/t
 - 多 EVE 角色账号绑定；Windows/macOS/Linux 客户端不在第一版范围。
 - 真实 EVE 交互登录/军团数据授权联调：需要已安装的 App 或可捕获回调的浏览器会话，由用户本人完成 EVE 登录；之后还需真实军团权限验收。当前已验证真实授权端点接受 login 与全部数据 scope 并跳转 EVE 登录、真实 ESI 公共名称接口和真实 JWKS 可访问。
 - App 内 EVE 登录 WebView 的真机验证：Android/iOS 上 EVE 官方登录页是否允许内置浏览器、custom scheme 回调拦截是否稳定、商店审核是否会接受该登录方式；本机没有可执行 Flutter 工具链，尚未实机测试。
-- CI 工作流实际运行、双端 release 构建；本机环境无法执行 Flutter SDK（x64）进行构建验证。
+- 真实设备安装与发布：CI 已通过 Android/iOS 编译，但当前尚未在真实手机安装 APK 进行登录验收，也未配置商店签名与发布流程。
 
 ## 已知环境限制
 
