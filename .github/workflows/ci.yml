@@ -1,0 +1,80 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  core-and-host:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.3'
+          channel: stable
+          cache: true
+      - name: Locate Flutter Dart and SDK
+        run: |
+          echo "FLUTTER_ROOT=$(dirname "$(dirname "$(command -v flutter)")")" >> "$GITHUB_ENV"
+          echo "FLUTTER_DART=$(dirname "$(command -v flutter)")/cache/dart-sdk/bin/dart" >> "$GITHUB_ENV"
+      - run: flutter pub get
+      - run: flutter analyze apps/mobile packages/eve_client
+      - run: '"$FLUTTER_DART" analyze apps/host packages/eve_core packages/eve_host'
+      - run: '"$FLUTTER_DART" test packages/eve_core packages/eve_host packages/eve_client apps/mobile/test'
+      - run: '"$FLUTTER_DART" run apps/mobile/tool/local_host_smoke.dart'
+      - run: '"$FLUTTER_DART" run apps/mobile/tool/ssh_key_smoke.dart'
+      - run: '"$FLUTTER_DART" compile exe apps/host/bin/host.dart -o build/eve-legion-host'
+
+  android:
+    runs-on: ubuntu-latest
+    env:
+      EVE_CLIENT_ID: ${{ vars.EVE_CLIENT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.3'
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - name: Build release APK
+        run: |
+          if [ -n "$EVE_CLIENT_ID" ]; then
+            flutter build apk --release --dart-define=EVE_CLIENT_ID="$EVE_CLIENT_ID"
+          else
+            flutter build apk --release
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: eve-legion-android
+          path: apps/mobile/build/app/outputs/flutter-apk/app-release.apk
+
+  ios:
+    runs-on: macos-15
+    env:
+      EVE_CLIENT_ID: ${{ vars.EVE_CLIENT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.3'
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - name: Build unsigned iOS release
+        run: |
+          if [ -n "$EVE_CLIENT_ID" ]; then
+            flutter build ios --release --no-codesign --dart-define=EVE_CLIENT_ID="$EVE_CLIENT_ID"
+          else
+            flutter build ios --release --no-codesign
+          fi

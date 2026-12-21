@@ -1,0 +1,23 @@
+.dart_tool/
+.packages
+build/
+*.db
+*.sqlite
+*.sqlite3
+.env
+.env.*
+!.env.example
+*.iml
+.idea/
+
+# Flutter / platform generated files
+apps/mobile/.flutter-plugins
+apps/mobile/.flutter-plugins-dependencies
+apps/mobile/android/local.properties
+apps/mobile/android/.gradle/
+apps/mobile/ios/Flutter/ephemeral/
+apps/mobile/ios/Flutter/Generated.xcconfig
+apps/mobile/ios/Flutter/flutter_export_environment.sh
+apps/mobile/ios/Pods/
+apps/mobile/ios/.symlinks/
+**/xcuserdata/

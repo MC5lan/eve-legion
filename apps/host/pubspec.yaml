@@ -1,0 +1,14 @@
+name: eve_legion_host
+description: Standalone EVE Legion host for SSH-tunneled multi-user deployments.
+version: 0.1.0
+publish_to: none
+resolution: workspace
+
+environment:
+  sdk: ^3.14.0
+
+dependencies:
+  eve_core:
+    path: ../../packages/eve_core
+  eve_host:
+    path: ../../packages/eve_host

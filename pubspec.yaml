@@ -1,0 +1,12 @@
+name: eve_legion_workspace
+publish_to: none
+
+environment:
+  sdk: ^3.14.0
+
+workspace:
+  - apps/host
+  - apps/mobile
+  - packages/eve_client
+  - packages/eve_core
+  - packages/eve_host

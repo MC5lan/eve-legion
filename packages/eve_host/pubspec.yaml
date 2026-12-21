@@ -1,0 +1,20 @@
+name: eve_host
+description: EVE Legion host API, sessions, workspaces, permissions and sync.
+version: 0.1.0
+publish_to: none
+resolution: workspace
+
+environment:
+  sdk: ^3.14.0
+
+dependencies:
+  crypto: ^3.0.8
+  cryptography: ^2.9.0
+  eve_core:
+    path: ../eve_core
+  shelf: ^1.4.3
+  shelf_router: ^1.1.5
+  sqlite3: ^2.9.4
+
+dev_dependencies:
+  test: ^1.25.0

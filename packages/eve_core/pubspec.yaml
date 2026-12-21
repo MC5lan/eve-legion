@@ -1,0 +1,16 @@
+name: eve_core
+description: Pure Dart domain, EVE SSO and ESI primitives for EVE Legion.
+version: 0.1.0
+publish_to: none
+resolution: workspace
+
+environment:
+  sdk: ^3.14.0
+
+dependencies:
+  crypto: ^3.0.6
+  http: ^1.7.0
+  jose: ^0.3.8
+
+dev_dependencies:
+  test: ^1.25.0
