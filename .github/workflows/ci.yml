@@ -103,6 +103,19 @@ jobs:
         with:
           name: eve-legion-android
           path: apps/mobile/build/app/outputs/flutter-apk/app-release.apk
+      - name: Publish APK to delivery branch
+        if: steps.build.outcome == 'success'
+        run: |
+          set -e
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          mkdir -p .ci-apk
+          cp apps/mobile/build/app/outputs/flutter-apk/app-release.apk .ci-apk/eve-legion.apk
+          sha256sum .ci-apk/eve-legion.apk > .ci-apk/eve-legion.apk.sha256
+          printf 'commit=%s\nrun=%s\n' "$GITHUB_SHA" "$GITHUB_RUN_ID" > .ci-apk/BUILD_INFO.txt
+          git add -f .ci-apk/eve-legion.apk .ci-apk/eve-legion.apk.sha256 .ci-apk/BUILD_INFO.txt
+          git commit -m "ci: publish Android APK"
+          git push --force origin HEAD:refs/heads/ci-apk
       - name: Fail APK build
         if: steps.build.outcome == 'failure'
         run: exit 1
