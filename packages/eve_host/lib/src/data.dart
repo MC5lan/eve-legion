@@ -164,12 +164,17 @@ class HostDataService {
     int limit = 50,
     int offset = 0,
     String? q,
+    int? locationId,
   }) {
     final safeLimit = limit.clamp(1, 200);
     final safeOffset = offset < 0 ? 0 : offset;
     final query = q?.trim() ?? '';
     final where = StringBuffer('a.workspace_id = ?');
     final params = <Object?>[workspaceId];
+    if (locationId != null) {
+      where.write(' AND a.location_id = ?');
+      params.add(locationId);
+    }
     if (query.isNotEmpty) {
       final pattern = _likePattern(query);
       where.write('''
@@ -178,12 +183,13 @@ class HostDataService {
           OR ln.name LIKE ? ESCAPE '\\' COLLATE NOCASE
           OR s.name LIKE ? ESCAPE '\\' COLLATE NOCASE
           OR ptn.name LIKE ? ESCAPE '\\' COLLATE NOCASE
+          OR sn.name LIKE ? ESCAPE '\\' COLLATE NOCASE
           OR CAST(a.type_id AS TEXT) LIKE ? ESCAPE '\\'
           OR CAST(a.item_id AS TEXT) LIKE ? ESCAPE '\\'
           OR CAST(a.location_id AS TEXT) LIKE ? ESCAPE '\\'
         )
       ''');
-      params.addAll(List<Object?>.filled(7, pattern));
+      params.addAll(List<Object?>.filled(8, pattern));
     }
     const from = '''
       FROM assets a
@@ -197,6 +203,13 @@ class HostDataService {
         ON pa.workspace_id = a.workspace_id
        AND pa.item_id = a.location_id
       LEFT JOIN universe_names ptn ON ptn.id = pa.type_id
+      LEFT JOIN universe_stations us ON us.station_id = a.location_id
+      LEFT JOIN universe_names sn
+        ON sn.id = COALESCE(
+          s.system_id,
+          us.solar_system_id,
+          CASE WHEN ln.category = 'solar_system' THEN a.location_id END
+        )
     ''';
     final summary = database.db.select('''
       SELECT COUNT(*) AS total,
@@ -232,7 +245,14 @@ class HostDataService {
                  ln.category,
                  CASE WHEN pa.item_id IS NOT NULL THEN 'item' END
                )
-             END AS location_category
+             END AS location_category,
+             COALESCE(
+               s.system_id,
+               us.solar_system_id,
+               CASE WHEN ln.category = 'solar_system' THEN a.location_id END
+             ) AS system_id,
+             sn.name AS system_name,
+             COALESCE(s.type_id, us.type_id, pa.type_id) AS location_type_id
       $from
       WHERE $where
       ORDER BY a.type_id ASC, a.item_id ASC
@@ -274,6 +294,13 @@ class HostDataService {
             'typeCategory': row['type_category'],
             'locationName': row['location_name'],
             'locationCategory': row['location_category'],
+            'locationTypeId': row['location_type_id'] == null
+                ? null
+                : (row['location_type_id'] as int).toString(),
+            'systemId': row['system_id'] == null
+                ? null
+                : (row['system_id'] as int).toString(),
+            'systemName': row['system_name'],
             'unitValue': (row['unit_value'] as num?)?.toDouble(),
             'estimatedValue': row['unit_value'] == null
                 ? null
@@ -283,6 +310,122 @@ class HostDataService {
           },
       ],
     };
+  }
+
+  /// Assets aggregated by solar system and then by holding location so the
+  /// client can present systems -> structures / offices / containers without
+  /// downloading every asset row.
+  List<Map<String, Object?>> assetGroups(String workspaceId) {
+    final rows = database.db.select(
+      '''
+      SELECT
+             COALESCE(
+               s.system_id,
+               us.solar_system_id,
+               CASE WHEN ln.category = 'solar_system' THEN a.location_id END
+             ) AS system_id,
+             sn.name AS system_name,
+             a.location_id AS location_id,
+             COALESCE(ln.name, s.name, ptn.name) AS location_name,
+             CASE
+               WHEN s.structure_id IS NOT NULL THEN 'structure'
+               ELSE COALESCE(
+                 ln.category,
+                 CASE WHEN pa.item_id IS NOT NULL THEN 'item' END
+               )
+             END AS location_category,
+             COALESCE(s.type_id, us.type_id, pa.type_id) AS location_type_id,
+             COUNT(*) AS item_count,
+             COUNT(DISTINCT a.type_id) AS type_count,
+             COALESCE(SUM(a.quantity), 0) AS quantity,
+             COALESCE(SUM(
+               CASE WHEN pq.sell_min IS NOT NULL
+                 THEN a.quantity * pq.sell_min
+                 ELSE 0
+               END
+             ), 0.0) AS estimated_value,
+             COALESCE(SUM(
+               CASE WHEN pq.sell_min IS NULL THEN 1 ELSE 0 END
+             ), 0) AS unvalued_count
+      FROM assets a
+      LEFT JOIN price_quotes pq ON pq.type_id = a.type_id
+      LEFT JOIN universe_names tn ON tn.id = a.type_id
+      LEFT JOIN universe_names ln ON ln.id = a.location_id
+      LEFT JOIN structures s
+        ON s.workspace_id = a.workspace_id
+       AND s.structure_id = a.location_id
+      LEFT JOIN assets pa
+        ON pa.workspace_id = a.workspace_id
+       AND pa.item_id = a.location_id
+      LEFT JOIN universe_names ptn ON ptn.id = pa.type_id
+      LEFT JOIN universe_stations us ON us.station_id = a.location_id
+      LEFT JOIN universe_names sn
+        ON sn.id = COALESCE(
+          s.system_id,
+          us.solar_system_id,
+          CASE WHEN ln.category = 'solar_system' THEN a.location_id END
+        )
+      WHERE a.workspace_id = ?
+      GROUP BY system_id, a.location_id
+      ORDER BY estimated_value DESC, item_count DESC, a.location_id ASC
+      ''',
+      [workspaceId],
+    );
+    final systems = <String, Map<String, Object?>>{};
+    for (final row in rows) {
+      final systemId = row['system_id'] as int?;
+      final key = systemId?.toString() ?? 'unknown';
+      final estimatedValue =
+          (row['estimated_value'] as num?)?.toDouble() ?? 0.0;
+      final itemCount = row['item_count'] as int;
+      final quantity = (row['quantity'] as num?)?.toInt() ?? 0;
+      final system = systems.putIfAbsent(
+        key,
+        () => <String, Object?>{
+          'systemId': systemId?.toString(),
+          'systemName': row['system_name'],
+          'locationCount': 0,
+          'itemCount': 0,
+          'quantity': 0,
+          'estimatedValue': 0.0,
+          'locations': <Map<String, Object?>>[],
+        },
+      );
+      system['locationCount'] = (system['locationCount'] as int) + 1;
+      system['itemCount'] = (system['itemCount'] as int) + itemCount;
+      system['quantity'] = (system['quantity'] as int) + quantity;
+      system['estimatedValue'] =
+          (system['estimatedValue'] as double) + estimatedValue;
+      final locations = system['locations'] as List<Map<String, Object?>>;
+      locations.add(<String, Object?>{
+        'locationId': (row['location_id'] as int).toString(),
+        'locationName': row['location_name'],
+        'locationCategory': row['location_category'],
+        'locationTypeId': row['location_type_id'] == null
+            ? null
+            : (row['location_type_id'] as int).toString(),
+        'itemCount': itemCount,
+        'typeCount': row['type_count'] as int,
+        'quantity': quantity,
+        'estimatedValue': estimatedValue,
+        'unvaluedCount': row['unvalued_count'] as int,
+      });
+    }
+    final result = systems.values.toList();
+    result.sort((a, b) {
+      final byValue = ((b['estimatedValue'] as num?) ?? 0).compareTo(
+        (a['estimatedValue'] as num?) ?? 0,
+      );
+      if (byValue != 0) return byValue;
+      final aName = (a['systemName'] as String?) ?? '';
+      final bName = (b['systemName'] as String?) ?? '';
+      final byName = aName.compareTo(bName);
+      if (byName != 0) return byName;
+      return ((a['systemId'] as String?) ?? '').compareTo(
+        (b['systemId'] as String?) ?? '',
+      );
+    });
+    return result.cast<Map<String, Object?>>();
   }
 
   List<Map<String, Object?>> assetEvents(

@@ -1,4 +1,5 @@
 import 'package:flutter/services.dart';
+import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -7,6 +8,7 @@ import '../../core/theme/app_theme.dart';
 import '../../l10n/l10n.dart';
 import '../../l10n/language_controller.dart';
 import '../../state/session_controller.dart';
+import '../widgets/ios_widgets.dart';
 import '../widgets/space_backdrop.dart';
 import 'host_manager_screen.dart';
 
@@ -22,15 +24,16 @@ class WelcomeScreen extends ConsumerWidget {
 
     return SpaceBackdrop(
       child: Scaffold(
-        backgroundColor: Colors.transparent,
+        backgroundColor: Colors.white,
         body: SafeArea(
           child: LayoutBuilder(
             builder: (context, constraints) {
               return SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(20, 14, 20, 24),
+                physics: const BouncingScrollPhysics(),
+                padding: const EdgeInsets.fromLTRB(20, 12, 20, 22),
                 child: ConstrainedBox(
                   constraints: BoxConstraints(
-                    minHeight: constraints.maxHeight - 38,
+                    minHeight: constraints.maxHeight - 34,
                   ),
                   child: IntrinsicHeight(
                     child: Column(
@@ -39,66 +42,109 @@ class WelcomeScreen extends ConsumerWidget {
                         Row(
                           children: [
                             Container(
-                              width: 6,
-                              height: 6,
+                              width: 7,
+                              height: 7,
                               decoration: const BoxDecoration(
                                 color: AppColors.success,
                                 shape: BoxShape.circle,
                               ),
                             ),
                             const SizedBox(width: 6),
-                            Text(
-                              services.isRemoteActive
-                                  ? tr('SSH 远程主机')
-                                  : tr('本机嵌入主机'),
-                              style: const TextStyle(
-                                color: AppColors.textMuted,
-                                fontSize: 11.5,
+                            Expanded(
+                              child: Text(
+                                services.isRemoteActive
+                                    ? tr('SSH 远程主机')
+                                    : tr('本机嵌入主机'),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  color: AppColors.textMuted,
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w500,
+                                ),
                               ),
                             ),
-                            const Spacer(),
-                            _MiniLanguageToggle(
-                              language: language,
-                              onSelect: (value) => ref
-                                  .read(appLanguageProvider.notifier)
-                                  .setLanguage(value),
+                            SizedBox(
+                              width: 132,
+                              child: AppSegmented<AppLanguage>(
+                                height: 32,
+                                fontSize: 12.5,
+                                selected: language,
+                                onChanged: (value) => ref
+                                    .read(appLanguageProvider.notifier)
+                                    .setLanguage(value),
+                                segments: const [
+                                  AppSegment(
+                                    value: AppLanguage.zh,
+                                    label: '中文',
+                                  ),
+                                  AppSegment(
+                                    value: AppLanguage.en,
+                                    label: 'EN',
+                                  ),
+                                ],
+                              ),
                             ),
                           ],
                         ),
-                        const SizedBox(height: 40),
-                        const Align(
+                        const SizedBox(height: 34),
+                        Align(
                           alignment: Alignment.centerLeft,
-                          child: BrandMark(size: 56),
+                          child: const BrandMark(size: 70)
+                              .animate(
+                                onPlay: (controller) =>
+                                    controller.repeat(reverse: true),
+                              )
+                              .moveY(
+                                begin: 0,
+                                end: -4,
+                                duration: 2400.ms,
+                                curve: Curves.easeInOut,
+                              ),
                         ),
-                        const SizedBox(height: 16),
-                        const Text(
-                          'EVE Legion',
-                          style: TextStyle(
-                            fontSize: 28,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: -0.4,
-                            height: 1.15,
+                        const SizedBox(height: 18),
+                        Reveal(
+                          index: 1,
+                          offsetY: 0.08,
+                          child: const Text(
+                            'EVE Legion',
+                            style: TextStyle(
+                              fontSize: 38,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: -1.3,
+                              height: 1.05,
+                              color: AppColors.text,
+                            ),
                           ),
                         ),
                         const SizedBox(height: 4),
-                        Text(
-                          tr('军团管理系统'),
-                          style: const TextStyle(
-                            color: AppColors.textMuted,
-                            fontSize: 15,
-                            fontWeight: FontWeight.w500,
+                        Reveal(
+                          index: 2,
+                          offsetY: 0.08,
+                          child: Text(
+                            tr('军团管理系统'),
+                            style: const TextStyle(
+                              color: AppColors.textMuted,
+                              fontSize: 17,
+                              fontWeight: FontWeight.w600,
+                              letterSpacing: -0.2,
+                            ),
                           ),
                         ),
                         const SizedBox(height: 14),
-                        Text(
-                          tr('把军团资产、成员与财务装进指挥舱。\n真实 ESI，本机优先，数据由你的游戏角色决定。'),
-                          style: const TextStyle(
-                            color: AppColors.textMuted,
-                            fontSize: 13,
-                            height: 1.6,
+                        Reveal(
+                          index: 3,
+                          offsetY: 0.08,
+                          child: Text(
+                            tr('把军团资产、成员与财务装进指挥舱。\n真实 ESI，本机优先，数据由你的游戏角色决定。'),
+                            style: const TextStyle(
+                              color: AppColors.textMuted,
+                              fontSize: 15,
+                              height: 1.55,
+                            ),
                           ),
                         ),
-                        const SizedBox(height: 28),
+                        const SizedBox(height: 22),
                         if (session.error != null) ...[
                           SessionErrorBanner(
                             message: session.error!,
@@ -112,71 +158,104 @@ class WelcomeScreen extends ConsumerWidget {
                           const _ConfigHint(),
                           const SizedBox(height: 12),
                         ],
-                        FilledButton.icon(
-                          style: FilledButton.styleFrom(
-                            minimumSize: const Size(0, 48),
-                          ),
-                          onPressed: session.busy || !configured
-                              ? null
-                              : () async {
-                                  await HapticFeedback.selectionClick();
-                                  await ref
-                                      .read(sessionControllerProvider.notifier)
-                                      .loginWithEve();
-                                },
-                          icon: session.busy
-                              ? const SizedBox(
-                                  width: 18,
-                                  height: 18,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                    color: Colors.white,
+                        Reveal(
+                          index: 4,
+                          offsetY: 0.06,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              FilledButton.icon(
+                                style: FilledButton.styleFrom(
+                                  minimumSize: const Size(0, 54),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(18),
                                   ),
-                                )
-                              : const Icon(Icons.login_rounded, size: 19),
-                          label: Text(
-                            session.busy ? tr('正在连接 EVE…') : tr('使用 EVE 账号登录'),
-                          ),
-                        ),
-                        const SizedBox(height: 10),
-                        OutlinedButton.icon(
-                          onPressed: () => Navigator.of(context).push(
-                            MaterialPageRoute<void>(
-                              builder: (_) => const HostManagerScreen(),
-                            ),
-                          ),
-                          icon: const Icon(Icons.dns_outlined, size: 18),
-                          label: Text(
-                            services.isRemoteActive
-                                ? trf('远程主机 · {0}', [services.activeHostLabel])
-                                : tr('当前本机主机 · 连接远程主机'),
-                          ),
-                        ),
-                        const SizedBox(height: 12),
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            const Icon(
-                              Icons.lock_outline_rounded,
-                              size: 13,
-                              color: AppColors.textFaint,
-                            ),
-                            const SizedBox(width: 5),
-                            Flexible(
-                              child: Text(
-                                tr('登录页由 EVE Online 官方提供，EVE Legion 不会接触你的密码'),
-                                textAlign: TextAlign.center,
-                                style: const TextStyle(
-                                  color: AppColors.textFaint,
-                                  fontSize: 11,
-                                  height: 1.4,
+                                ),
+                                onPressed: session.busy || !configured
+                                    ? null
+                                    : () async {
+                                        await HapticFeedback.selectionClick();
+                                        await ref
+                                            .read(
+                                              sessionControllerProvider
+                                                  .notifier,
+                                            )
+                                            .loginWithEve();
+                                      },
+                                icon: session.busy
+                                    ? const SizedBox(
+                                        width: 18,
+                                        height: 18,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2,
+                                          color: Colors.white,
+                                        ),
+                                      )
+                                    : const Icon(Icons.login_rounded, size: 19),
+                                label: Text(
+                                  session.busy
+                                      ? tr('正在连接 EVE…')
+                                      : tr('使用 EVE 账号登录'),
+                                  style: const TextStyle(
+                                    fontSize: 16.5,
+                                    fontWeight: FontWeight.w600,
+                                  ),
                                 ),
                               ),
-                            ),
-                          ],
+                              const SizedBox(height: 10),
+                              OutlinedButton.icon(
+                                style: OutlinedButton.styleFrom(
+                                  minimumSize: const Size(0, 50),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(16),
+                                  ),
+                                ),
+                                onPressed: () => Navigator.of(context).push(
+                                  MaterialPageRoute<void>(
+                                    builder: (_) => const HostManagerScreen(),
+                                  ),
+                                ),
+                                icon: const Icon(Icons.dns_outlined, size: 18),
+                                label: Text(
+                                  services.isRemoteActive
+                                      ? trf('远程主机 · {0}', [
+                                          services.activeHostLabel,
+                                        ])
+                                      : tr('当前本机主机 · 连接远程主机'),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                              const SizedBox(height: 12),
+                              Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  const Icon(
+                                    Icons.lock_outline_rounded,
+                                    size: 13,
+                                    color: AppColors.textFaint,
+                                  ),
+                                  const SizedBox(width: 5),
+                                  Flexible(
+                                    child: Text(
+                                      tr(
+                                        '登录页由 EVE Online 官方提供，EVE Legion 不会接触你的密码',
+                                      ),
+                                      textAlign: TextAlign.center,
+                                      style: const TextStyle(
+                                        color: AppColors.textFaint,
+                                        fontSize: 12,
+                                        height: 1.4,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
                         ),
                         const Spacer(),
-                        const SizedBox(height: 24),
+                        const SizedBox(height: 18),
                         Text(
                           services.isRemoteActive
                               ? trf('远程主机 {0} · SSH {1}@{2}', [
@@ -191,16 +270,16 @@ class WelcomeScreen extends ConsumerWidget {
                           textAlign: TextAlign.center,
                           style: const TextStyle(
                             color: AppColors.textFaint,
-                            fontSize: 10.5,
+                            fontSize: 11.5,
                           ),
                         ),
-                        const SizedBox(height: 4),
+                        const SizedBox(height: 3),
                         Text(
                           'EVE Legion ${AppConfig.appVersion}',
                           textAlign: TextAlign.center,
                           style: const TextStyle(
                             color: AppColors.textFaint,
-                            fontSize: 10.5,
+                            fontSize: 11.5,
                           ),
                         ),
                       ],
@@ -216,68 +295,30 @@ class WelcomeScreen extends ConsumerWidget {
   }
 }
 
-class _MiniLanguageToggle extends StatelessWidget {
-  const _MiniLanguageToggle({required this.language, required this.onSelect});
-
-  final AppLanguage language;
-  final ValueChanged<AppLanguage> onSelect;
-
-  @override
-  Widget build(BuildContext context) {
-    Widget item(String label, AppLanguage value) {
-      final selected = language == value;
-      return InkWell(
-        onTap: () => onSelect(value),
-        borderRadius: BorderRadius.circular(6),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
-          child: Text(
-            label,
-            style: TextStyle(
-              fontSize: 11.5,
-              fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
-              color: selected ? AppColors.accent : AppColors.textFaint,
-            ),
-          ),
-        ),
-      );
-    }
-
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        item('中文', AppLanguage.zh),
-        const Text('|', style: TextStyle(color: AppColors.line, fontSize: 11)),
-        item('EN', AppLanguage.en),
-      ],
-    );
-  }
-}
-
 class _ConfigHint extends StatelessWidget {
   const _ConfigHint();
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.all(13),
       decoration: BoxDecoration(
-        color: AppColors.amber.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.amber.withValues(alpha: 0.28)),
+        color: const Color(0xFFFFF7E6),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFFFFE2B0)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              const Icon(Icons.key_rounded, size: 15, color: AppColors.amber),
+              const Icon(Icons.key_rounded, size: 16, color: AppColors.amber),
               const SizedBox(width: 7),
               Text(
                 tr('尚未配置 EVE 开发者应用'),
                 style: const TextStyle(
-                  color: AppColors.amber,
-                  fontSize: 12.5,
+                  color: Color(0xFF8A5200),
+                  fontSize: 13,
                   fontWeight: FontWeight.w600,
                 ),
               ),
@@ -290,7 +331,7 @@ class _ConfigHint extends StatelessWidget {
             ),
             style: const TextStyle(
               color: AppColors.textMuted,
-              fontSize: 11,
+              fontSize: 11.5,
               height: 1.5,
               fontFamily: 'monospace',
             ),

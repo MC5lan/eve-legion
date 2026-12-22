@@ -430,29 +430,7 @@ class _WorkspaceMemberCard extends StatelessWidget {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              EvePortrait(
-                characterId: member.characterId,
-                size: 40,
-                fallback: Container(
-                  width: 40,
-                  height: 40,
-                  alignment: Alignment.center,
-                  decoration: const BoxDecoration(
-                    color: AppColors.surfaceHigh,
-                    shape: BoxShape.circle,
-                  ),
-                  child: Text(
-                    member.characterName.isEmpty
-                        ? '?'
-                        : member.characterName[0].toUpperCase(),
-                    style: const TextStyle(
-                      color: AppColors.textMuted,
-                      fontWeight: FontWeight.w700,
-                      fontSize: 15,
-                    ),
-                  ),
-                ),
-              ),
+              EvePortrait(characterId: member.characterId, size: 40),
               const SizedBox(width: 10),
               Expanded(
                 child: Column(

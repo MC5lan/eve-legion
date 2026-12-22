@@ -442,24 +442,7 @@ class _StructureCard extends StatelessWidget {
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                EveTypeIcon(
-                  typeId: structure.typeId,
-                  size: 40,
-                  fallback: Container(
-                    width: 40,
-                    height: 40,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: AppColors.surfaceHigh,
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    child: const Icon(
-                      Icons.apartment_outlined,
-                      color: AppColors.textMuted,
-                      size: 19,
-                    ),
-                  ),
-                ),
+                EveTypeIcon(typeId: structure.typeId, size: 40),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Column(

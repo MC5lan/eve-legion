@@ -7,6 +7,7 @@ import '../../core/utils/format.dart';
 import '../../state/data_providers.dart';
 import '../../state/session_controller.dart';
 import '../widgets/atoms.dart';
+import '../widgets/eve_image.dart';
 import '../widgets/space_backdrop.dart';
 import '../workspace_actions.dart';
 import '../../l10n/l10n.dart';
@@ -330,27 +331,10 @@ class _MemberSummaryCard extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Container(
-            width: 46,
-            height: 46,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: AppColors.secondary.withValues(alpha: 0.12),
-              border: Border.all(
-                color: AppColors.secondary.withValues(alpha: 0.35),
-              ),
-            ),
-            child: Text(
-              member.characterName.isEmpty
-                  ? '?'
-                  : member.characterName[0].toUpperCase(),
-              style: const TextStyle(
-                color: AppColors.secondary,
-                fontWeight: FontWeight.w800,
-                fontSize: 17,
-              ),
-            ),
+          EvePortrait(
+            characterId: member.characterId,
+            size: 46,
+            borderRadius: BorderRadius.circular(23),
           ),
           const SizedBox(width: 12),
           Expanded(

@@ -494,26 +494,7 @@ class _TransactionCard extends StatelessWidget {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              EveTypeIcon(
-                typeId: transaction.typeId,
-                size: 38,
-                fallback: Container(
-                  width: 38,
-                  height: 38,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: AppColors.surfaceHigh,
-                    borderRadius: BorderRadius.circular(9),
-                  ),
-                  child: Icon(
-                    isBuy
-                        ? Icons.add_shopping_cart_rounded
-                        : Icons.sell_outlined,
-                    color: sideColor,
-                    size: 17,
-                  ),
-                ),
-              ),
+              EveTypeIcon(typeId: transaction.typeId, size: 38),
               const SizedBox(width: 9),
               Expanded(
                 child: Column(

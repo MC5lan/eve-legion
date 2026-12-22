@@ -414,6 +414,27 @@ class HostDatabase {
         rethrow;
       }
     }
+
+    if (current < 10) {
+      db.execute('BEGIN IMMEDIATE');
+      try {
+        db.execute('''
+          CREATE TABLE IF NOT EXISTS universe_stations (
+            station_id INTEGER PRIMARY KEY,
+            solar_system_id INTEGER NOT NULL,
+            type_id INTEGER,
+            resolved_at INTEGER NOT NULL
+          );
+          CREATE INDEX IF NOT EXISTS idx_universe_stations_system
+            ON universe_stations(solar_system_id);
+        ''');
+        db.execute('PRAGMA user_version = 10');
+        db.execute('COMMIT');
+      } catch (_) {
+        db.execute('ROLLBACK');
+        rethrow;
+      }
+    }
   }
 
   void close() => db.dispose();

@@ -345,6 +345,9 @@ class HostAsset {
     this.typeCategory,
     this.locationName,
     this.locationCategory,
+    this.locationTypeId,
+    this.systemId,
+    this.systemName,
     this.unitValue,
     this.estimatedValue,
   });
@@ -362,6 +365,9 @@ class HostAsset {
   final String? typeCategory;
   final String? locationName;
   final String? locationCategory;
+  final String? locationTypeId;
+  final String? systemId;
+  final String? systemName;
   final double? unitValue;
   final double? estimatedValue;
 
@@ -379,6 +385,9 @@ class HostAsset {
     typeCategory: json['typeCategory'] as String?,
     locationName: json['locationName'] as String?,
     locationCategory: json['locationCategory'] as String?,
+    locationTypeId: json['locationTypeId'] as String?,
+    systemId: json['systemId'] as String?,
+    systemName: json['systemName'] as String?,
     unitValue: (json['unitValue'] as num?)?.toDouble(),
     estimatedValue: (json['estimatedValue'] as num?)?.toDouble(),
   );
@@ -430,6 +439,123 @@ class HostAssetPage {
       items: [
         for (final item in (json['items'] as List? ?? const []))
           HostAsset.fromJson(item as Map<String, dynamic>),
+      ],
+    );
+  }
+}
+
+class HostAssetGroupLocation {
+  const HostAssetGroupLocation({
+    required this.locationId,
+    required this.itemCount,
+    required this.typeCount,
+    required this.quantity,
+    required this.estimatedValue,
+    this.locationName,
+    this.locationCategory,
+    this.locationTypeId,
+    this.unvaluedCount = 0,
+  });
+
+  final String locationId;
+  final String? locationName;
+  final String? locationCategory;
+  final String? locationTypeId;
+  final int itemCount;
+  final int typeCount;
+  final int quantity;
+  final double estimatedValue;
+  final int unvaluedCount;
+
+  factory HostAssetGroupLocation.fromJson(Map<String, dynamic> json) =>
+      HostAssetGroupLocation(
+        locationId: json['locationId'] as String,
+        locationName: json['locationName'] as String?,
+        locationCategory: json['locationCategory'] as String?,
+        locationTypeId: json['locationTypeId'] as String?,
+        itemCount: json['itemCount'] as int? ?? 0,
+        typeCount: json['typeCount'] as int? ?? 0,
+        quantity: json['quantity'] as int? ?? 0,
+        estimatedValue: (json['estimatedValue'] as num?)?.toDouble() ?? 0,
+        unvaluedCount: json['unvaluedCount'] as int? ?? 0,
+      );
+}
+
+class HostAssetGroupSystem {
+  const HostAssetGroupSystem({
+    required this.locationCount,
+    required this.itemCount,
+    required this.quantity,
+    required this.estimatedValue,
+    required this.locations,
+    this.systemId,
+    this.systemName,
+  });
+
+  final String? systemId;
+  final String? systemName;
+  final int locationCount;
+  final int itemCount;
+  final int quantity;
+  final double estimatedValue;
+  final List<HostAssetGroupLocation> locations;
+
+  factory HostAssetGroupSystem.fromJson(Map<String, dynamic> json) =>
+      HostAssetGroupSystem(
+        systemId: json['systemId'] as String?,
+        systemName: json['systemName'] as String?,
+        locationCount: json['locationCount'] as int? ?? 0,
+        itemCount: json['itemCount'] as int? ?? 0,
+        quantity: json['quantity'] as int? ?? 0,
+        estimatedValue: (json['estimatedValue'] as num?)?.toDouble() ?? 0,
+        locations: [
+          for (final item in (json['locations'] as List? ?? const []))
+            HostAssetGroupLocation.fromJson(item as Map<String, dynamic>),
+        ],
+      );
+}
+
+/// Summary plus the assets grouped by solar system -> holding location.
+class HostAssetGroups {
+  const HostAssetGroups({
+    required this.totalItems,
+    required this.distinctTypes,
+    required this.distinctLocations,
+    required this.estimatedValue,
+    required this.systems,
+    this.valuedItems = 0,
+    this.unvaluedItems = 0,
+    this.pricesFetchedAt,
+    this.priceSource,
+    this.priceMethod,
+  });
+
+  final int totalItems;
+  final int distinctTypes;
+  final int distinctLocations;
+  final int valuedItems;
+  final int unvaluedItems;
+  final double estimatedValue;
+  final DateTime? pricesFetchedAt;
+  final String? priceSource;
+  final String? priceMethod;
+  final List<HostAssetGroupSystem> systems;
+
+  factory HostAssetGroups.fromJson(Map<String, dynamic> json) {
+    final summary = json['summary'] as Map<String, dynamic>? ?? const {};
+    return HostAssetGroups(
+      totalItems: summary['totalItems'] as int? ?? 0,
+      distinctTypes: summary['distinctTypes'] as int? ?? 0,
+      distinctLocations: summary['distinctLocations'] as int? ?? 0,
+      valuedItems: summary['valuedItems'] as int? ?? 0,
+      unvaluedItems: summary['unvaluedItems'] as int? ?? 0,
+      estimatedValue: (summary['estimatedValue'] as num?)?.toDouble() ?? 0,
+      pricesFetchedAt: _dateOrNull(summary['pricesFetchedAt']),
+      priceSource: summary['priceSource'] as String?,
+      priceMethod: summary['priceMethod'] as String?,
+      systems: [
+        for (final item in (json['systems'] as List? ?? const []))
+          HostAssetGroupSystem.fromJson(item as Map<String, dynamic>),
       ],
     );
   }

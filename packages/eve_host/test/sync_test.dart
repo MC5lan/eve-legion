@@ -410,6 +410,18 @@ class FakeCorpData {
         totalPages: 1,
       );
     }
+    if (path == '/universe/stations/60003760/' && method == 'GET') {
+      return EsiResponse(
+        statusCode: 200,
+        headers: const {'content-type': 'application/json'},
+        body: <String, Object?>{
+          'station_id': 60003760,
+          'name': 'Jita IV - Moon 4 - Caldari Navy Assembly Plant',
+          'type_id': 1529,
+          'solar_system_id': 30000142,
+        },
+      );
+    }
     if (path == '/corporations/500/structures/') {
       return _page(
         body: structures,
@@ -739,6 +751,75 @@ void main() {
     );
     expect(noTx['total'], 0);
     expect(noTx['items'] as List, isEmpty);
+  });
+
+  test('assets expose solar system, location type and grouped overview', () async {
+    await sync.syncWorkspace(setup.workspaceId, force: true);
+
+    final (itemStatus, itemBody) = await _call(
+      fixture,
+      'GET',
+      '/v1/workspaces/${setup.workspaceId}/assets?limit=1',
+      token: setup.accessToken,
+    );
+    expect(itemStatus, 200);
+    final item = ((itemBody['data'] as Map)['items'] as List).first as Map;
+    expect(item['systemId'], '30000142');
+    expect(item['systemName'], 'Jita');
+    expect(item['locationTypeId'], '1529');
+    expect(item['locationCategory'], 'station');
+
+    final (groupStatus, groupBody) = await _call(
+      fixture,
+      'GET',
+      '/v1/workspaces/${setup.workspaceId}/assets/groups',
+      token: setup.accessToken,
+    );
+    expect(groupStatus, 200);
+    final groups = groupBody['data'] as Map<String, dynamic>;
+    expect((groups['summary'] as Map)['totalItems'], 2);
+    expect((groups['summary'] as Map)['estimatedValue'], 480.0);
+    final systems = groups['systems'] as List;
+    expect(systems, hasLength(1));
+    final system = systems.first as Map;
+    expect(system['systemId'], '30000142');
+    expect(system['systemName'], 'Jita');
+    expect(system['locationCount'], 1);
+    expect(system['itemCount'], 2);
+    expect(system['estimatedValue'], 480.0);
+    final locations = system['locations'] as List;
+    expect(locations, hasLength(1));
+    final location = locations.first as Map;
+    expect(location['locationId'], '60003760');
+    expect(location['locationCategory'], 'station');
+    expect(location['locationTypeId'], '1529');
+    expect(location['locationName'], startsWith('Jita IV'));
+    expect(location['itemCount'], 2);
+    expect(location['typeCount'], 2);
+    expect(location['quantity'], 105);
+    expect(location['estimatedValue'], 400.0 + 80.0);
+
+    final (locStatus, locBody) = await _call(
+      fixture,
+      'GET',
+      '/v1/workspaces/${setup.workspaceId}/assets?limit=10&location_id=60003760',
+      token: setup.accessToken,
+    );
+    expect(locStatus, 200);
+    final locData = locBody['data'] as Map<String, dynamic>;
+    expect((locData['summary'] as Map)['totalItems'], 2);
+    expect(locData['items'] as List, hasLength(2));
+
+    final (noneStatus, noneBody) = await _call(
+      fixture,
+      'GET',
+      '/v1/workspaces/${setup.workspaceId}/assets?limit=10&location_id=999',
+      token: setup.accessToken,
+    );
+    expect(noneStatus, 200);
+    final noneData = noneBody['data'] as Map<String, dynamic>;
+    expect((noneData['summary'] as Map)['totalItems'], 0);
+    expect(noneData['items'] as List, isEmpty);
   });
 
   test('member role sync refreshes game roles used for data permissions', () async {

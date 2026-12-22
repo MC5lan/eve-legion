@@ -1926,83 +1926,155 @@ class SyncService {
   /// never invalidate an already committed snapshot.
   Future<void> _enrichEntityNames(String workspaceId) async {
     try {
-      final rows = database.db.select(
-        'SELECT DISTINCT type_id, location_id FROM assets WHERE workspace_id = ?',
-        [workspaceId],
-      );
-      final needed = <int>{};
-      for (final row in rows) {
-        needed.add(row['type_id'] as int);
-        needed.add(row['location_id'] as int);
-      }
-      final structureRows = database.db.select(
-        'SELECT DISTINCT type_id, system_id FROM structures WHERE workspace_id = ?',
-        [workspaceId],
-      );
-      for (final row in structureRows) {
-        needed.add(row['type_id'] as int);
-        needed.add(row['system_id'] as int);
-      }
-      final transactionRows = database.db.select(
-        'SELECT DISTINCT type_id, location_id, client_id FROM wallet_transactions WHERE workspace_id = ?',
-        [workspaceId],
-      );
-      for (final row in transactionRows) {
-        needed.add(row['type_id'] as int);
-        needed.add(row['location_id'] as int);
-        needed.add(row['client_id'] as int);
-      }
-      if (needed.isEmpty) return;
-      final cached = {
-        for (final row in database.db.select('SELECT id FROM universe_names'))
-          row['id'] as int,
-      };
-      final missing = needed.difference(cached).toList()..sort();
-      if (missing.isEmpty) return;
-
-      // The ESI names endpoint only accepts signed 32-bit integer ids. Asset
-      // locations inside player-owned structures (and a few other ids) exceed
-      // that range and make the whole batch fail with HTTP 400, which used to
-      // discard the names of every valid id in the same sync. Resolve the valid
-      // ids and cache out-of-range ids as unresolved misses instead.
-      const maxNameId = 2147483647;
-      final resolvable = [
-        for (final id in missing)
-          if (id > 0 && id <= maxNameId) id,
-      ];
-      final outOfRange = [
-        for (final id in missing)
-          if (id <= 0 || id > maxNameId) id,
-      ];
-      final resolved = resolvable.isEmpty
-          ? <int, _NameEntry>{}
-          : await _loadNameEntries(resolvable);
-      if (resolved == null) return;
-      final nowMs = epochMillis(_now().toUtc());
-      database.db.execute('BEGIN IMMEDIATE');
-      try {
-        final insert = database.db.prepare(
-          'INSERT OR REPLACE INTO universe_names (id, name, category, resolved_at) VALUES (?, ?, ?, ?)',
-        );
-        try {
-          for (final id in resolvable) {
-            final entry = resolved[id];
-            insert.execute([id, entry?.name, entry?.category, nowMs]);
-          }
-          for (final id in outOfRange) {
-            insert.execute([id, null, null, nowMs]);
-          }
-        } finally {
-          insert.dispose();
-        }
-        database.db.execute('COMMIT');
-      } catch (_) {
-        database.db.execute('ROLLBACK');
-        rethrow;
-      }
+      await _resolveMissingNames(_baseNameIds(workspaceId));
     } on Object {
       // Names are an enrichment. Keep the asset snapshot valid even if the
       // cache table or the public names endpoint is temporarily unavailable.
+    }
+    try {
+      await _resolveStationSystems(workspaceId);
+    } on Object {
+      // Station metadata is an enrichment too.
+    }
+    try {
+      final extra = <int>{};
+      final rows = database.db.select(
+        '''
+        SELECT DISTINCT us.solar_system_id AS system_id, us.type_id AS type_id
+        FROM assets a
+        JOIN universe_stations us ON us.station_id = a.location_id
+        WHERE a.workspace_id = ?
+        ''',
+        [workspaceId],
+      );
+      for (final row in rows) {
+        final systemId = row['system_id'];
+        if (systemId is int) extra.add(systemId);
+        final typeId = row['type_id'];
+        if (typeId is int) extra.add(typeId);
+      }
+      await _resolveMissingNames(extra);
+    } on Object {
+      // System/station type names are optional UI labels.
+    }
+  }
+
+  Set<int> _baseNameIds(String workspaceId) {
+    final needed = <int>{};
+    final rows = database.db.select(
+      'SELECT DISTINCT type_id, location_id FROM assets WHERE workspace_id = ?',
+      [workspaceId],
+    );
+    for (final row in rows) {
+      needed.add(row['type_id'] as int);
+      needed.add(row['location_id'] as int);
+    }
+    final structureRows = database.db.select(
+      'SELECT DISTINCT type_id, system_id FROM structures WHERE workspace_id = ?',
+      [workspaceId],
+    );
+    for (final row in structureRows) {
+      needed.add(row['type_id'] as int);
+      needed.add(row['system_id'] as int);
+    }
+    final transactionRows = database.db.select(
+      'SELECT DISTINCT type_id, location_id, client_id FROM wallet_transactions WHERE workspace_id = ?',
+      [workspaceId],
+    );
+    for (final row in transactionRows) {
+      needed.add(row['type_id'] as int);
+      needed.add(row['location_id'] as int);
+      needed.add(row['client_id'] as int);
+    }
+    return needed;
+  }
+
+  Future<void> _resolveMissingNames(Set<int> needed) async {
+    if (needed.isEmpty) return;
+    final cached = {
+      for (final row in database.db.select('SELECT id FROM universe_names'))
+        row['id'] as int,
+    };
+    final missing = needed.difference(cached).toList()..sort();
+    if (missing.isEmpty) return;
+
+    // The ESI names endpoint only accepts signed 32-bit integer ids. Asset
+    // locations inside player-owned structures (and a few other ids) exceed
+    // that range and make the whole batch fail with HTTP 400, which used to
+    // discard the names of every valid id in the same sync. Resolve the valid
+    // ids and cache out-of-range ids as unresolved misses instead.
+    const maxNameId = 2147483647;
+    final resolvable = [
+      for (final id in missing)
+        if (id > 0 && id <= maxNameId) id,
+    ];
+    final outOfRange = [
+      for (final id in missing)
+        if (id <= 0 || id > maxNameId) id,
+    ];
+    final resolved = resolvable.isEmpty
+        ? <int, _NameEntry>{}
+        : await _loadNameEntries(resolvable);
+    if (resolved == null) return;
+    final nowMs = epochMillis(_now().toUtc());
+    database.db.execute('BEGIN IMMEDIATE');
+    try {
+      final insert = database.db.prepare(
+        'INSERT OR REPLACE INTO universe_names (id, name, category, resolved_at) VALUES (?, ?, ?, ?)',
+      );
+      try {
+        for (final id in resolvable) {
+          final entry = resolved[id];
+          insert.execute([id, entry?.name, entry?.category, nowMs]);
+        }
+        for (final id in outOfRange) {
+          insert.execute([id, null, null, nowMs]);
+        }
+      } finally {
+        insert.dispose();
+      }
+      database.db.execute('COMMIT');
+    } catch (_) {
+      database.db.execute('ROLLBACK');
+      rethrow;
+    }
+  }
+
+  /// Resolves station solar systems and station type ids for asset locations
+  /// whose ESI name is known to be a station. Public station metadata is
+  /// cached once so every asset can be grouped by solar system and office.
+  Future<void> _resolveStationSystems(String workspaceId) async {
+    final rows = database.db.select(
+      '''
+      SELECT DISTINCT a.location_id AS id
+      FROM assets a
+      JOIN universe_names n
+        ON n.id = a.location_id AND n.category = 'station'
+      LEFT JOIN universe_stations us ON us.station_id = a.location_id
+      WHERE a.workspace_id = ? AND us.station_id IS NULL
+      ORDER BY a.location_id ASC
+      LIMIT 200
+      ''',
+      [workspaceId],
+    );
+    if (rows.isEmpty) return;
+    final nowMs = epochMillis(_now().toUtc());
+    for (final row in rows) {
+      final id = row['id'] as int;
+      try {
+        final response = await _raw('GET', '/universe/stations/$id/');
+        if (response.statusCode != 200 || response.body is! Map) continue;
+        final body = response.body as Map;
+        final systemId = body['solar_system_id'];
+        if (systemId is! int || systemId <= 0) continue;
+        final typeId = body['type_id'];
+        database.db.execute(
+          'INSERT OR REPLACE INTO universe_stations (station_id, solar_system_id, type_id, resolved_at) VALUES (?, ?, ?, ?)',
+          [id, systemId, typeId is int ? typeId : null, nowMs],
+        );
+      } on Object {
+        // Leave the station uncached so a later sync retries it.
+      }
     }
   }
 

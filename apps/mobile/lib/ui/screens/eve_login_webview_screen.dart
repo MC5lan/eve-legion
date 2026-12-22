@@ -261,9 +261,7 @@ class _EveLoginWebViewScreenState extends State<EveLoginWebViewScreen> {
                     child: DecoratedBox(
                       decoration: BoxDecoration(
                         color: Colors.white,
-                        border: Border.all(
-                          color: AppColors.accent.withValues(alpha: 0.28),
-                        ),
+                        border: Border.all(color: AppColors.line, width: 0.8),
                       ),
                       child: Stack(
                         fit: StackFit.expand,
@@ -360,7 +358,7 @@ class _ErrorOverlay extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ColoredBox(
-      color: const Color(0xFF050912).withValues(alpha: 0.96),
+      color: Colors.white.withValues(alpha: 0.97),
       child: Center(
         child: Padding(
           padding: const EdgeInsets.all(18),

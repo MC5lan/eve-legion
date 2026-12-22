@@ -245,6 +245,7 @@ class HostApiClient {
     int limit = 50,
     int offset = 0,
     String? q,
+    String? locationId,
   }) async {
     final data = await _send(
       'GET',
@@ -253,9 +254,19 @@ class HostApiClient {
         'limit': '$limit',
         'offset': '$offset',
         if (q != null && q.trim().isNotEmpty) 'q': q.trim(),
+        if (locationId != null && locationId.isNotEmpty)
+          'location_id': locationId,
       },
     );
     return HostAssetPage.fromJson(data as Map<String, dynamic>);
+  }
+
+  Future<HostAssetGroups> assetGroups(String workspaceId) async {
+    final data = await _send(
+      'GET',
+      '/v1/workspaces/$workspaceId/assets/groups',
+    );
+    return HostAssetGroups.fromJson(data as Map<String, dynamic>);
   }
 
   Future<List<HostAssetEvent>> assetEvents(

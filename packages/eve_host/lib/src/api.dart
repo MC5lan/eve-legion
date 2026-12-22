@@ -64,6 +64,7 @@ class HostApi {
       ..get('/v1/workspaces/<workspaceId>/titles', _titles)
       ..get('/v1/workspaces/<workspaceId>/divisions', _divisions)
       ..get('/v1/workspaces/<workspaceId>/assets', _assets)
+      ..get('/v1/workspaces/<workspaceId>/assets/groups', _assetGroups)
       ..get('/v1/workspaces/<workspaceId>/asset-events', _assetEvents)
       ..get('/v1/workspaces/<workspaceId>/wallets', _wallets)
       ..get('/v1/workspaces/<workspaceId>/wallet-journal', _walletJournal)
@@ -237,8 +238,18 @@ class HostApi {
         limit: limit,
         offset: offset,
         q: _searchQuery(request),
+        locationId: _optionalIntQuery(request, 'location_id'),
       ),
     );
+  }
+
+  Future<Response> _assetGroups(Request request, String workspaceId) async {
+    _requireWorkspaceAccess(request, workspaceId, EveDataModule.assets);
+    final summary =
+        (data.assets(workspaceId, limit: 1)['summary'] as Map<String, Object?>?)
+            ?.cast<String, Object?>() ??
+        const <String, Object?>{};
+    return _ok({'summary': summary, 'systems': data.assetGroups(workspaceId)});
   }
 
   Future<Response> _assetEvents(Request request, String workspaceId) async {
@@ -528,6 +539,16 @@ int? _divisionQuery(Request request) {
       'invalid_division',
       'Wallet division must be between 1 and 7',
     );
+  }
+  return parsed;
+}
+
+int? _optionalIntQuery(Request request, String name) {
+  final raw = request.url.queryParameters[name];
+  if (raw == null || raw.trim().isEmpty) return null;
+  final parsed = int.tryParse(raw.trim());
+  if (parsed == null || parsed < 0) {
+    throw HostError(400, 'invalid_$name', 'Query parameter $name is invalid');
   }
   return parsed;
 }

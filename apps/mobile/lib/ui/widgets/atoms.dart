@@ -1,75 +1,37 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/theme/app_theme.dart';
-import '../../l10n/l10n.dart';
 import 'eve_image.dart';
+import 'ios_widgets.dart';
 import 'space_backdrop.dart';
 
+/// Real corporation logo badge backed by the official EVE image service.
 class TickerBadge extends StatelessWidget {
   const TickerBadge({
     super.key,
     required this.ticker,
+    required this.corporationId,
     this.size = 44,
-    this.corporationId,
   });
 
   final String ticker;
-  final double size;
-
-  /// When set, the official EVE corporation logo is shown instead of the
-  /// ticker monogram.
-  final String? corporationId;
-
-  @override
-  Widget build(BuildContext context) {
-    final radius = BorderRadius.circular(size * 0.26);
-    final fallback = _TickerMonogram(ticker: ticker, size: size);
-    final corpId = corporationId;
-    if (corpId == null || corpId.isEmpty) return fallback;
-    return EveImage(
-      category: 'corporations',
-      id: corpId,
-      variation: 'logo',
-      size: (size * 2).round().clamp(64, 256),
-      width: size,
-      height: size,
-      borderRadius: radius,
-      fallback: fallback,
-    );
-  }
-}
-
-class _TickerMonogram extends StatelessWidget {
-  const _TickerMonogram({required this.ticker, required this.size});
-
-  final String ticker;
+  final String corporationId;
   final double size;
 
   @override
   Widget build(BuildContext context) {
-    final length = ticker.length;
-    final fontSize = length <= 3
-        ? size * 0.30
-        : length <= 4
-        ? size * 0.25
-        : size * 0.21;
-    return Container(
-      width: size,
-      height: size,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        color: AppColors.surfaceHigh,
-        borderRadius: BorderRadius.circular(size * 0.26),
-        border: Border.all(color: AppColors.line),
-      ),
-      child: Text(
-        ticker.toUpperCase(),
-        style: TextStyle(
-          color: AppColors.text,
-          fontSize: fontSize,
-          fontWeight: FontWeight.w700,
-          letterSpacing: 0.4,
-        ),
+    return Semantics(
+      label: ticker,
+      image: true,
+      child: EveImage(
+        category: 'corporations',
+        id: corporationId,
+        variation: 'logo',
+        size: (size * 2).round().clamp(64, 256),
+        width: size,
+        height: size,
+        borderRadius: BorderRadius.circular(size * 0.28),
+        fallbackLabel: ticker,
       ),
     );
   }
@@ -91,12 +53,12 @@ class Pill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final effectiveColor = dimmed ? AppColors.textFaint : color;
+    final effectiveColor = dimmed ? AppColors.textMuted : color;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
-        color: effectiveColor.withValues(alpha: dimmed ? 0.08 : 0.12),
-        borderRadius: BorderRadius.circular(7),
+        color: effectiveColor.withValues(alpha: dimmed ? 0.07 : 0.10),
+        borderRadius: BorderRadius.circular(999),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -109,9 +71,10 @@ class Pill extends StatelessWidget {
             label,
             style: TextStyle(
               color: effectiveColor,
-              fontSize: 11,
+              fontSize: 11.5,
               fontWeight: FontWeight.w600,
               height: 1.15,
+              letterSpacing: -0.05,
             ),
           ),
         ],
@@ -134,28 +97,22 @@ class FilterPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
+    return GestureDetector(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(9),
+      behavior: HitTestBehavior.opaque,
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 120),
-        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+        duration: const Duration(milliseconds: 180),
+        curve: Curves.easeOutCubic,
+        padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 7),
         decoration: BoxDecoration(
-          color: selected
-              ? AppColors.accent.withValues(alpha: 0.16)
-              : AppColors.surfaceHigh,
-          borderRadius: BorderRadius.circular(9),
-          border: Border.all(
-            color: selected
-                ? AppColors.accent.withValues(alpha: 0.55)
-                : AppColors.line,
-          ),
+          color: selected ? AppColors.ink : AppColors.surfaceHigh,
+          borderRadius: BorderRadius.circular(999),
         ),
         child: Text(
           label,
           style: TextStyle(
-            color: selected ? AppColors.accent : AppColors.textMuted,
-            fontSize: 12,
+            color: selected ? Colors.white : AppColors.textMuted,
+            fontSize: 12.5,
             fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
           ),
         ),
@@ -164,8 +121,7 @@ class FilterPill extends StatelessWidget {
   }
 }
 
-/// Section header with an optional trailing action. Use inside padded list
-/// headers instead of the old uppercase eyebrow labels.
+/// Section header with an optional trailing action.
 class SectionTitle extends StatelessWidget {
   const SectionTitle(
     this.title, {
@@ -194,18 +150,20 @@ class SectionTitle extends StatelessWidget {
                 Text(
                   title,
                   style: const TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w600,
-                    height: 1.3,
+                    fontSize: 19,
+                    fontWeight: FontWeight.w700,
+                    height: 1.25,
+                    letterSpacing: -0.3,
+                    color: AppColors.text,
                   ),
                 ),
                 if (subtitle != null) ...[
-                  const SizedBox(height: 2),
+                  const SizedBox(height: 3),
                   Text(
                     subtitle!,
                     style: const TextStyle(
                       color: AppColors.textMuted,
-                      fontSize: 12,
+                      fontSize: 13,
                       height: 1.4,
                     ),
                   ),
@@ -220,8 +178,7 @@ class SectionTitle extends StatelessWidget {
   }
 }
 
-/// Rounded search input with a clear button. The parent owns [controller] and
-/// should rebuild when [onChanged] fires so the clear action can appear.
+/// iOS-style search field.
 class AppSearchField extends StatelessWidget {
   const AppSearchField({
     super.key,
@@ -238,45 +195,68 @@ class AppSearchField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final hasText = controller.text.isNotEmpty;
     return TextField(
       controller: controller,
       onChanged: onChanged,
       autofocus: autofocus,
       textInputAction: TextInputAction.search,
-      style: const TextStyle(fontSize: 13.5, color: AppColors.text),
+      style: const TextStyle(fontSize: 15, color: AppColors.text),
       decoration: InputDecoration(
         hintText: hintText,
-        prefixIcon: const Icon(
-          Icons.search_rounded,
-          size: 19,
-          color: AppColors.textMuted,
+        filled: true,
+        fillColor: AppColors.surfaceHigh,
+        prefixIcon: const Padding(
+          padding: EdgeInsets.only(left: 12, right: 6),
+          child: Icon(Icons.search_rounded, size: 19, color: Color(0xFF8E8E93)),
         ),
         prefixIconConstraints: const BoxConstraints(
-          minWidth: 38,
-          minHeight: 38,
+          minWidth: 36,
+          minHeight: 36,
         ),
-        suffixIcon: controller.text.isEmpty
-            ? null
-            : IconButton(
-                visualDensity: VisualDensity.compact,
-                icon: const Icon(Icons.close_rounded, size: 17),
-                color: AppColors.textMuted,
-                tooltip: tr('关闭'),
-                onPressed: () {
+        suffixIcon: hasText
+            ? GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () {
                   controller.clear();
                   onChanged?.call('');
                 },
-              ),
+                child: const Padding(
+                  padding: EdgeInsets.only(right: 10, left: 6),
+                  child: Icon(
+                    Icons.cancel_rounded,
+                    size: 18,
+                    color: Color(0xFFC7C7CC),
+                  ),
+                ),
+              )
+            : null,
         suffixIconConstraints: const BoxConstraints(
-          minWidth: 36,
-          minHeight: 36,
+          minWidth: 34,
+          minHeight: 34,
+        ),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 12,
+          vertical: 11,
+        ),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: BorderSide.none,
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: BorderSide.none,
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: const BorderSide(color: AppColors.accent, width: 1.4),
         ),
       ),
     );
   }
 }
 
-/// Friendly empty/error card used by list and tab bodies.
+/// Friendly empty state used by list and tab bodies.
 class EmptyState extends StatelessWidget {
   const EmptyState({
     super.key,
@@ -293,16 +273,29 @@ class EmptyState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GlassPanel(
-      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 22),
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 28),
       child: Column(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 30, color: AppColors.textFaint),
-          const SizedBox(height: 10),
+          Container(
+            width: 54,
+            height: 54,
+            decoration: const BoxDecoration(
+              color: AppColors.surfaceHigh,
+              shape: BoxShape.circle,
+            ),
+            child: Icon(icon, size: 25, color: AppColors.textMuted),
+          ),
+          const SizedBox(height: 14),
           Text(
             title,
             textAlign: TextAlign.center,
-            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+            style: const TextStyle(
+              fontSize: 16.5,
+              fontWeight: FontWeight.w600,
+              letterSpacing: -0.2,
+            ),
           ),
           if (message != null) ...[
             const SizedBox(height: 6),
@@ -311,7 +304,7 @@ class EmptyState extends StatelessWidget {
               textAlign: TextAlign.center,
               style: const TextStyle(
                 color: AppColors.textMuted,
-                fontSize: 12,
+                fontSize: 13.5,
                 height: 1.5,
               ),
             ),
@@ -320,5 +313,26 @@ class EmptyState extends StatelessWidget {
         ],
       ),
     );
+  }
+}
+
+/// Legacy import kept so older screens that show a card inherit the white style.
+class AppCard extends StatelessWidget {
+  const AppCard({
+    super.key,
+    required this.child,
+    this.padding = const EdgeInsets.all(16),
+    this.onTap,
+  });
+
+  final Widget child;
+  final EdgeInsetsGeometry padding;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final card = GlassPanel(padding: padding, child: child);
+    if (onTap == null) return card;
+    return PressableScale(onTap: onTap, child: card);
   }
 }

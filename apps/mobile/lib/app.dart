@@ -20,8 +20,8 @@ class EveLegionApp extends ConsumerWidget {
       title: tr('EVE 军团管理系统'),
       navigatorKey: appNavigatorKey,
       debugShowCheckedModeBanner: false,
-      theme: AppTheme.dark(),
-      themeMode: ThemeMode.dark,
+      theme: AppTheme.light(),
+      themeMode: ThemeMode.light,
       locale: localeForLanguage(language),
       supportedLocales: const [Locale('zh', 'CN'), Locale('en')],
       localizationsDelegates: const [

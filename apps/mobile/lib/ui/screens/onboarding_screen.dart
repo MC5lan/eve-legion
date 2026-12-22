@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/theme/app_theme.dart';
 import '../../state/session_controller.dart';
+import '../widgets/eve_image.dart';
 import '../widgets/space_backdrop.dart';
 import '../../l10n/l10n.dart';
 
@@ -48,17 +49,28 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
             children: [
               Row(
                 children: [
+                  if (profile != null &&
+                      profile.activeCharacterId.isNotEmpty) ...[
+                    EvePortrait(
+                      characterId: profile.activeCharacterId,
+                      size: 40,
+                    ),
+                    const SizedBox(width: 10),
+                  ],
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         const SectionLabel('EVE Legion'),
-                        const SizedBox(height: 6),
+                        const SizedBox(height: 2),
                         Text(
                           characterName ?? tr('EVE 角色'),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
-                            fontSize: 18,
+                            fontSize: 17,
                             fontWeight: FontWeight.w700,
+                            letterSpacing: -0.2,
                           ),
                         ),
                       ],
@@ -75,10 +87,10 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                   ),
                 ],
               ),
-              const SizedBox(height: 22),
+              const SizedBox(height: 26),
               Text(
                 tr('选择你的军团工作区'),
-                style: Theme.of(context).textTheme.headlineSmall,
+                style: Theme.of(context).textTheme.headlineMedium,
               ),
               const SizedBox(height: 6),
               Text(
@@ -145,14 +157,20 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                       ],
                     ),
                     const SizedBox(height: 16),
-                    FilledButton.icon(
-                      onPressed: state.busy
-                          ? null
-                          : () => ref
-                                .read(sessionControllerProvider.notifier)
-                                .createWorkspace(),
-                      icon: const Icon(Icons.rocket_launch_outlined),
-                      label: Text(tr('创建军团工作区')),
+                    SizedBox(
+                      width: double.infinity,
+                      child: FilledButton.icon(
+                        onPressed: state.busy
+                            ? null
+                            : () => ref
+                                  .read(sessionControllerProvider.notifier)
+                                  .createWorkspace(),
+                        icon: const Icon(
+                          Icons.rocket_launch_outlined,
+                          size: 18,
+                        ),
+                        label: Text(tr('创建军团工作区')),
+                      ),
                     ),
                   ],
                 ),
@@ -189,14 +207,17 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                       ),
                     ),
                     const SizedBox(height: 12),
-                    OutlinedButton.icon(
-                      onPressed: state.busy
-                          ? null
-                          : () => ref
-                                .read(sessionControllerProvider.notifier)
-                                .redeemInvite(_inviteController.text),
-                      icon: const Icon(Icons.group_add_outlined),
-                      label: Text(tr('兑换邀请码')),
+                    SizedBox(
+                      width: double.infinity,
+                      child: OutlinedButton.icon(
+                        onPressed: state.busy
+                            ? null
+                            : () => ref
+                                  .read(sessionControllerProvider.notifier)
+                                  .redeemInvite(_inviteController.text),
+                        icon: const Icon(Icons.group_add_outlined, size: 18),
+                        label: Text(tr('兑换邀请码')),
+                      ),
                     ),
                   ],
                 ),

@@ -3,8 +3,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/theme/app_theme.dart';
 import '../../l10n/l10n.dart';
 
-/// Static app background. Kept as a wrapper so existing screens keep a single
-/// consistent backdrop without animated stars or expensive blur layers.
+/// Clean white canvas. Kept as a wrapper so existing screens share one
+/// background and stay free of gradients, stars or dark translucent layers.
 class SpaceBackdrop extends StatelessWidget {
   const SpaceBackdrop({super.key, required this.child});
 
@@ -12,17 +12,18 @@ class SpaceBackdrop extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ColoredBox(color: AppColors.voidSpace, child: child);
+    return ColoredBox(color: AppColors.background, child: child);
   }
 }
 
-/// Flat surface card used across the client.
+/// Flat white iOS-style card with a hairline border and a faint shadow.
+/// [glowColor] tints the card very softly for status/alert emphasis.
 class GlassPanel extends StatelessWidget {
   const GlassPanel({
     super.key,
     required this.child,
-    this.padding = const EdgeInsets.all(14),
-    this.radius = 14,
+    this.padding = const EdgeInsets.all(16),
+    this.radius = 20,
     this.glowColor,
   });
 
@@ -33,14 +34,27 @@ class GlassPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final effectiveRadius = radius > 16 ? 14.0 : radius;
+    final effectiveRadius = radius < 16 ? 16.0 : (radius > 28 ? 28.0 : radius);
+    final tint = glowColor;
     return Container(
       decoration: BoxDecoration(
-        color: AppColors.surface,
+        color: tint == null
+            ? Colors.white
+            : Color.lerp(Colors.white, tint, 0.055),
         borderRadius: BorderRadius.circular(effectiveRadius),
         border: Border.all(
-          color: glowColor?.withValues(alpha: 0.45) ?? AppColors.line,
+          color: tint == null
+              ? AppColors.line
+              : Color.lerp(AppColors.line, tint, 0.22)!,
+          width: 0.8,
         ),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x08000000),
+            blurRadius: 18,
+            offset: Offset(0, 5),
+          ),
+        ],
       ),
       child: Padding(padding: padding, child: child),
     );
@@ -62,21 +76,25 @@ class SessionErrorBanner extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.fromLTRB(12, 8, 4, 8),
       decoration: BoxDecoration(
-        color: AppColors.danger.withValues(alpha: 0.10),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.danger.withValues(alpha: 0.3)),
+        color: const Color(0xFFFFF1F0),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFFFFD5D0)),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          const Icon(Icons.error_outline, color: AppColors.danger, size: 18),
+          const Icon(
+            Icons.error_outline_rounded,
+            color: AppColors.danger,
+            size: 18,
+          ),
           const SizedBox(width: 8),
           Expanded(
             child: Text(
               message,
               style: const TextStyle(
-                color: AppColors.text,
-                fontSize: 12.5,
+                color: Color(0xFF8A1F18),
+                fontSize: 13,
                 height: 1.4,
               ),
             ),
@@ -84,8 +102,13 @@ class SessionErrorBanner extends StatelessWidget {
           IconButton(
             visualDensity: VisualDensity.compact,
             onPressed: onDismiss,
-            icon: const Icon(Icons.close, size: 17),
-            color: AppColors.textMuted,
+            icon: const Icon(Icons.close_rounded, size: 16),
+            color: AppColors.danger,
+            style: IconButton.styleFrom(
+              backgroundColor: Colors.transparent,
+              minimumSize: const Size(30, 30),
+              padding: EdgeInsets.zero,
+            ),
             tooltip: tr('关闭'),
           ),
         ],
@@ -94,7 +117,7 @@ class SessionErrorBanner extends StatelessWidget {
   }
 }
 
-/// Quiet page/section eyebrow label (no forced uppercase or letter spacing).
+/// Quiet grouped section label (iOS footnote style).
 class SectionLabel extends StatelessWidget {
   const SectionLabel(this.text, {super.key});
 
@@ -106,15 +129,16 @@ class SectionLabel extends StatelessWidget {
       text,
       style: const TextStyle(
         color: AppColors.textMuted,
-        fontSize: 12,
-        fontWeight: FontWeight.w500,
+        fontSize: 13,
+        fontWeight: FontWeight.w600,
+        letterSpacing: -0.05,
         height: 1.3,
       ),
     );
   }
 }
 
-/// EVE Legion brand mark: a flat rounded badge with a shield glyph.
+/// EVE Legion brand mark: black rounded squircle with a white shield glyph.
 class BrandMark extends StatelessWidget {
   const BrandMark({super.key, this.size = 64});
 
@@ -126,16 +150,18 @@ class BrandMark extends StatelessWidget {
       width: size,
       height: size,
       decoration: BoxDecoration(
-        color: AppColors.accent.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(size * 0.28),
-        border: Border.all(color: AppColors.accent.withValues(alpha: 0.3)),
+        color: AppColors.ink,
+        borderRadius: BorderRadius.circular(size * 0.30),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x1F000000),
+            blurRadius: 24,
+            offset: Offset(0, 10),
+          ),
+        ],
       ),
       alignment: Alignment.center,
-      child: Icon(
-        Icons.shield_rounded,
-        color: AppColors.accent,
-        size: size * 0.52,
-      ),
+      child: Icon(Icons.shield_rounded, color: Colors.white, size: size * 0.50),
     );
   }
 }
