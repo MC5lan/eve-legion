@@ -97,7 +97,7 @@ class _EveHtmlTextState extends State<EveHtmlText> {
             text: text,
             style: currentLink != null
                 ? current.copyWith(
-                    color: current.color ?? AppColors.accent,
+                    color: AppColors.accent,
                     decoration: TextDecoration.underline,
                     decorationColor: AppColors.accent,
                   )

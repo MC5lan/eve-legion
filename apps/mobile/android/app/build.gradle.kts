@@ -36,6 +36,14 @@ android {
             signingConfig = signingConfigs.getByName("debug")
         }
     }
+
+    // This is a Flutter-only app with no hand-written Android sources. AGP's
+    // release lint occasionally crashes inside JavaDocParser on CI
+    // (NoSuchMethodError); skipping release lint keeps APK publishing stable.
+    lint {
+        checkReleaseBuilds = false
+        abortOnError = false
+    }
 }
 
 kotlin {
