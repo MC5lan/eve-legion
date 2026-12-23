@@ -21,7 +21,7 @@
 - 前端：`https://mc5lan.github.io/eve-legion/`
 - 后端：`https://124.220.41.40/`
 - EVE Callback URL：`https://mc5lan.github.io/eve-legion/`（已从服务器 IP 改成这个！）
-- EVE Client ID：`6506410ECF52404da3de9102d49a4b72`（公开值，已写入 Pages 运行期配置和服务器 host.env）
+- EVE Client ID：`6506410ecf52404da3de9102d49a4b72`（公开值，已写入 Pages 运行期配置和服务器 host.env；EVE 客户端 ID 区分大小写，必须全小写）
 - 客户端秘钥（Client Secret）**不需要**；不要写进任何地方，建议到 EVE 开发者后台重置一次。
 
 Pages 构建时 `config.json` 的默认值来自 `.github/workflows/pages.yml`：
@@ -66,7 +66,7 @@ ssh root@124.220.41.40
 cd /tmp
 tar xzf eve-legion-server-0.4.1.tar.gz
 cd eve-legion-server
-EVE_CLIENT_ID=6506410ECF52404da3de9102d49a4b72 PUBLIC_IP=124.220.41.40 bash deploy.sh
+EVE_CLIENT_ID=6506410ecf52404da3de9102d49a4b72 PUBLIC_IP=124.220.41.40 bash deploy.sh
 ```
 
 脚本会保留已有 `/etc/eve-legion/host.env`（含加密密钥）和 `/var/lib/eve-legion` 数据库，可重复执行升级。

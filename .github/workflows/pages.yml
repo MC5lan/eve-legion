@@ -57,7 +57,7 @@ jobs:
       - name: Write runtime config.json
         run: |
           API_BASE="${WEB_API_BASE:-https://124.220.41.40}"
-          CLIENT_ID="${WEB_EVE_CLIENT_ID:-6506410ECF52404da3de9102d49a4b72}"
+          CLIENT_ID="${WEB_EVE_CLIENT_ID:-6506410ecf52404da3de9102d49a4b72}"
           REDIRECT_URI="${WEB_EVE_REDIRECT_URI:-https://mc5lan.github.io/eve-legion/}"
           python3 - "$API_BASE" "$CLIENT_ID" "$REDIRECT_URI" apps/mobile/build/web/config.json <<'PY'
           import json, sys
