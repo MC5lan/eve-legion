@@ -41,6 +41,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     }
 
     return SpaceBackdrop(
+      desktopMaxWidth: 640,
       child: Scaffold(
         backgroundColor: Colors.transparent,
         body: SafeArea(

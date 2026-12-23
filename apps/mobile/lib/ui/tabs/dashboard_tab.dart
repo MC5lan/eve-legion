@@ -9,6 +9,7 @@ import '../../core/utils/structure_status.dart';
 import '../../l10n/l10n.dart';
 import '../../state/data_providers.dart';
 import '../../state/session_controller.dart';
+import '../desktop/desktop_pages.dart';
 import '../screens/alerts_screen.dart';
 import '../screens/corp_directory_screen.dart';
 import '../screens/structures_screen.dart';
@@ -30,6 +31,9 @@ class DashboardTab extends ConsumerWidget {
     final session = ref.watch(sessionControllerProvider);
     final workspace = session.workspace;
     if (workspace == null) return const SizedBox.shrink();
+    if (AppLayout.isDesktop(context)) {
+      return DesktopDashboardTab(onNavigate: onNavigate);
+    }
 
     final profile = session.profile;
     var characterName = tr('指挥官');

@@ -6,18 +6,28 @@ import '../../l10n/l10n.dart';
 /// Clean white canvas. Kept as a wrapper so existing screens share one
 /// background and stay free of gradients, stars or dark translucent layers.
 class SpaceBackdrop extends StatelessWidget {
-  const SpaceBackdrop({super.key, required this.child});
+  const SpaceBackdrop({
+    super.key,
+    required this.child,
+    this.desktopMaxWidth = 1040,
+  });
 
   final Widget child;
+  final double desktopMaxWidth;
 
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
+        final desktop = constraints.maxWidth >= AppLayout.desktopBreakpoint;
         final wide = constraints.maxWidth > 640;
-        final width = wide ? 560.0 : constraints.maxWidth;
+        final width = desktop
+            ? desktopMaxWidth.clamp(0.0, constraints.maxWidth)
+            : (wide ? 560.0 : constraints.maxWidth);
         return ColoredBox(
-          color: wide ? const Color(0xFFF2F2F7) : AppColors.background,
+          color: (wide || desktop)
+              ? const Color(0xFFF2F2F7)
+              : AppColors.background,
           child: Center(
             child: SizedBox(
               width: width,

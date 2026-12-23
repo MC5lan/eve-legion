@@ -8,6 +8,15 @@ abstract final class AppFonts {
   static const family = 'NotoSansSC';
 }
 
+/// Responsive breakpoints. Desktop pages replace the phone-width column with
+/// a sidebar shell and multi-column layouts from this width upwards.
+abstract final class AppLayout {
+  static const desktopBreakpoint = 1024.0;
+
+  static bool isDesktop(BuildContext context) =>
+      MediaQuery.sizeOf(context).width >= desktopBreakpoint;
+}
+
 /// Light, high-contrast palette inspired by iOS grouped surfaces: white
 /// canvas, near-black type, hairline separators and a single system blue
 /// accent. Warm gold marks ISK values and balances.

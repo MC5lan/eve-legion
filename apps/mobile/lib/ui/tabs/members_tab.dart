@@ -7,6 +7,7 @@ import '../../core/utils/format.dart';
 import '../../l10n/l10n.dart';
 import '../../state/data_providers.dart';
 import '../../state/session_controller.dart';
+import '../desktop/desktop_pages.dart';
 import '../widgets/atoms.dart';
 import '../widgets/eve_image.dart';
 import '../widgets/ios_widgets.dart';
@@ -26,6 +27,16 @@ class MembersTab extends ConsumerWidget {
     if (workspace == null) return const SizedBox.shrink();
     if (!workspace.canView('members')) {
       return ModuleLocked(title: tr('成员'), roles: workspace.gameRoles);
+    }
+    if (AppLayout.isDesktop(context)) {
+      return DesktopMembersTab(
+        onOpenMembers: () => Navigator.of(context).push(
+          MaterialPageRoute<void>(builder: (_) => const MembersListScreen()),
+        ),
+        onOpenEvents: () => Navigator.of(context).push(
+          MaterialPageRoute<void>(builder: (_) => const MemberEventsScreen()),
+        ),
+      );
     }
 
     final membersAsync = ref.watch(membersProvider);

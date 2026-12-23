@@ -7,6 +7,7 @@ import '../../core/utils/format.dart';
 import '../../l10n/l10n.dart';
 import '../../state/data_providers.dart';
 import '../../state/session_controller.dart';
+import '../desktop/desktop_pages.dart';
 import '../screens/wallet_ledger_screen.dart';
 import '../screens/wallet_transactions_screen.dart';
 import '../widgets/atoms.dart';
@@ -27,6 +28,9 @@ class FinanceTab extends ConsumerWidget {
     if (workspace == null) return const SizedBox.shrink();
     if (!workspace.canView('wallets')) {
       return ModuleLocked(title: tr('财务'), roles: workspace.gameRoles);
+    }
+    if (AppLayout.isDesktop(context)) {
+      return const DesktopFinanceTab();
     }
 
     final walletsAsync = ref.watch(walletsProvider);

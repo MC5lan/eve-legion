@@ -611,4 +611,8 @@ const Map<String, String> translationsEn = <String, String>{
   "将退出当前在线会话并清除浏览器保存的登录状态；服务器上的工作区、数据和同步任务不受影响。": "This signs out of the online session and clears the login state saved in this browser; server workspaces, data and sync are unaffected.",
   "服务器连接由部署配置决定": "The server connection is defined by the deployment",
   "请先选择军团工作区。": "Please select a corporation workspace first.",
+  "快捷入口": "Quick access",
+  "成员预览": "Member preview",
+  "最近 30 天": "Last 30 days",
+  "游戏角色授权": "Game role authorization",
 };

@@ -8,6 +8,7 @@ import '../../core/theme/app_theme.dart';
 import '../../l10n/l10n.dart';
 import '../../l10n/language_controller.dart';
 import '../../state/session_controller.dart';
+import '../desktop/desktop_pages.dart';
 import '../widgets/ios_widgets.dart';
 import '../widgets/space_backdrop.dart';
 import 'host_manager_screen_web.dart'
@@ -22,6 +23,9 @@ class WelcomeScreen extends ConsumerWidget {
     final session = ref.watch(sessionControllerProvider);
     final configured = services.config.hasEveClientId;
     final language = ref.watch(appLanguageProvider);
+    if (AppLayout.isDesktop(context)) {
+      return const DesktopWelcomeScreen();
+    }
 
     return SpaceBackdrop(
       child: Scaffold(

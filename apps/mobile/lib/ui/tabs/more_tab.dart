@@ -7,6 +7,7 @@ import '../../l10n/l10n.dart';
 import '../../l10n/language_controller.dart';
 import '../../state/data_providers.dart';
 import '../../state/session_controller.dart';
+import '../desktop/desktop_pages.dart';
 import '../screens/corp_directory_screen.dart';
 import '../screens/data_sources_screen.dart';
 import '../screens/host_manager_screen_web.dart'
@@ -32,6 +33,9 @@ class MoreTab extends ConsumerWidget {
     final services = ref.watch(appServicesProvider);
     final remote = services.activeRemoteProfile;
     if (workspace == null || profile == null) return const SizedBox.shrink();
+    if (AppLayout.isDesktop(context)) {
+      return const DesktopMoreTab();
+    }
 
     var activeName = tr('EVE 角色');
     for (final character in profile.characters) {

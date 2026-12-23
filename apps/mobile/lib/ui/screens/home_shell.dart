@@ -1,9 +1,11 @@
 import 'dart:ui' show ImageFilter;
 
+import 'package:eve_client/eve_client.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/config/app_config.dart';
 import '../../core/theme/app_theme.dart';
 import '../../l10n/l10n.dart';
 import '../../state/session_controller.dart';
@@ -13,6 +15,7 @@ import '../tabs/finance_tab.dart';
 import '../tabs/members_tab.dart';
 import '../tabs/more_tab.dart';
 import '../widgets/atoms.dart';
+import '../widgets/eve_image.dart';
 import '../widgets/space_backdrop.dart';
 import '../workspace_actions.dart';
 
@@ -73,6 +76,128 @@ class _HomeShellState extends ConsumerState<HomeShell>
         .animate(
           CurvedAnimation(parent: _tabController, curve: Curves.easeOutCubic),
         );
+
+    final profile = session.profile;
+    var activeCharacterName = tr('EVE 角色');
+    if (profile != null) {
+      for (final character in profile.characters) {
+        if (character.characterId == workspace.activeCharacterId) {
+          activeCharacterName = character.name;
+          break;
+        }
+      }
+    }
+    final activeRoles = workspace.gameRoles.toList()..sort();
+    final roleSummary = workspace.isAdmin
+        ? tr('工作区管理员')
+        : activeRoles.isNotEmpty
+        ? activeRoles.take(2).join(' · ')
+        : tr('游戏角色授权');
+
+    final destinations = <_TabSpec>[
+      _TabSpec(
+        icon: Icons.grid_view_outlined,
+        selectedIcon: Icons.grid_view_rounded,
+        label: tr('指挥舱'),
+      ),
+      _TabSpec(
+        icon: Icons.groups_outlined,
+        selectedIcon: Icons.groups_rounded,
+        label: tr('人员'),
+      ),
+      _TabSpec(
+        icon: Icons.inventory_2_outlined,
+        selectedIcon: Icons.inventory_2_rounded,
+        label: tr('物资'),
+      ),
+      _TabSpec(
+        icon: Icons.account_balance_wallet_outlined,
+        selectedIcon: Icons.account_balance_wallet_rounded,
+        label: tr('财务'),
+      ),
+      _TabSpec(
+        icon: Icons.person_outline_rounded,
+        selectedIcon: Icons.person_rounded,
+        label: tr('我的'),
+      ),
+    ];
+
+    void selectTab(int next) {
+      if (next == index) return;
+      HapticFeedback.selectionClick();
+      ref.read(homeTabIndexProvider.notifier).select(next);
+    }
+
+    final tabs = FadeTransition(
+      opacity: fade,
+      child: SlideTransition(
+        position: slide,
+        child: IndexedStack(
+          index: index,
+          children: [
+            DashboardTab(
+              onNavigate: (next) =>
+                  ref.read(homeTabIndexProvider.notifier).select(next),
+            ),
+            const MembersTab(),
+            const AssetsTab(),
+            const FinanceTab(),
+            const MoreTab(),
+          ],
+        ),
+      ),
+    );
+
+    if (AppLayout.isDesktop(context)) {
+      return Scaffold(
+        backgroundColor: const Color(0xFFF5F5F7),
+        body: Row(
+          children: [
+            _DesktopSidebar(
+              workspace: workspace,
+              activeCharacterId: workspace.activeCharacterId,
+              activeCharacterName: activeCharacterName,
+              roleSummary: roleSummary,
+              index: index,
+              busy: session.busy,
+              destinations: destinations,
+              onSelected: selectTab,
+              onSwitchWorkspace: () => _showWorkspaceSwitcher(context, ref),
+              onRefresh: () => refreshSessionAndWorkspace(context, ref),
+            ),
+            Expanded(
+              child: Column(
+                children: [
+                  AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 200),
+                    child: session.busy
+                        ? const LinearProgressIndicator(
+                            key: ValueKey('desktop-busy'),
+                            minHeight: 2,
+                          )
+                        : const SizedBox(
+                            key: ValueKey('desktop-idle'),
+                            height: 2,
+                          ),
+                  ),
+                  if (session.error != null)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(28, 12, 28, 0),
+                      child: SessionErrorBanner(
+                        message: session.error!,
+                        onDismiss: () => ref
+                            .read(sessionControllerProvider.notifier)
+                            .clearError(),
+                      ),
+                    ),
+                  Expanded(child: tabs),
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
+    }
 
     return SpaceBackdrop(
       child: Scaffold(
@@ -164,65 +289,14 @@ class _HomeShellState extends ConsumerState<HomeShell>
                         .clearError(),
                   ),
                 ),
-              Expanded(
-                child: FadeTransition(
-                  opacity: fade,
-                  child: SlideTransition(
-                    position: slide,
-                    child: IndexedStack(
-                      index: index,
-                      children: [
-                        DashboardTab(
-                          onNavigate: (next) => ref
-                              .read(homeTabIndexProvider.notifier)
-                              .select(next),
-                        ),
-                        const MembersTab(),
-                        const AssetsTab(),
-                        const FinanceTab(),
-                        const MoreTab(),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
+              Expanded(child: tabs),
             ],
           ),
         ),
         bottomNavigationBar: _IosTabBar(
           index: index,
-          onSelected: (next) {
-            if (next == index) return;
-            HapticFeedback.selectionClick();
-            ref.read(homeTabIndexProvider.notifier).select(next);
-          },
-          destinations: [
-            _TabSpec(
-              icon: Icons.grid_view_outlined,
-              selectedIcon: Icons.grid_view_rounded,
-              label: tr('指挥舱'),
-            ),
-            _TabSpec(
-              icon: Icons.groups_outlined,
-              selectedIcon: Icons.groups_rounded,
-              label: tr('人员'),
-            ),
-            _TabSpec(
-              icon: Icons.inventory_2_outlined,
-              selectedIcon: Icons.inventory_2_rounded,
-              label: tr('物资'),
-            ),
-            _TabSpec(
-              icon: Icons.account_balance_wallet_outlined,
-              selectedIcon: Icons.account_balance_wallet_rounded,
-              label: tr('财务'),
-            ),
-            _TabSpec(
-              icon: Icons.person_outline_rounded,
-              selectedIcon: Icons.person_rounded,
-              label: tr('我的'),
-            ),
-          ],
+          onSelected: selectTab,
+          destinations: destinations,
         ),
       ),
     );
@@ -318,6 +392,291 @@ class _HomeShellState extends ConsumerState<HomeShell>
             .showSnackBar(SnackBar(content: Text(error)));
       }
     }
+  }
+}
+
+class _DesktopSidebar extends StatelessWidget {
+  const _DesktopSidebar({
+    required this.workspace,
+    required this.activeCharacterId,
+    required this.activeCharacterName,
+    required this.roleSummary,
+    required this.index,
+    required this.busy,
+    required this.destinations,
+    required this.onSelected,
+    required this.onSwitchWorkspace,
+    required this.onRefresh,
+  });
+
+  final WorkspaceAccess workspace;
+  final String activeCharacterId;
+  final String activeCharacterName;
+  final String roleSummary;
+  final int index;
+  final bool busy;
+  final List<_TabSpec> destinations;
+  final ValueChanged<int> onSelected;
+  final VoidCallback onSwitchWorkspace;
+  final VoidCallback onRefresh;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 240,
+      color: AppColors.ink,
+      child: SafeArea(
+        right: false,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 22, 20, 18),
+              child: Row(
+                children: [
+                  const BrandMark(size: 34),
+                  const SizedBox(width: 11),
+                  const Text(
+                    'EVE Legion',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 17,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: -0.3,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              child: Material(
+                color: Colors.transparent,
+                child: InkWell(
+                  onTap: onSwitchWorkspace,
+                  borderRadius: BorderRadius.circular(18),
+                  hoverColor: Colors.white.withValues(alpha: 0.04),
+                  splashColor: Colors.transparent,
+                  child: Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.07),
+                      borderRadius: BorderRadius.circular(18),
+                      border: Border.all(
+                        color: Colors.white.withValues(alpha: 0.10),
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        TickerBadge(
+                          ticker: workspace.ticker,
+                          corporationId: workspace.corporationId,
+                          size: 38,
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                workspace.corporationName,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 13.5,
+                                  fontWeight: FontWeight.w600,
+                                  letterSpacing: -0.15,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                workspace.isAdmin
+                                    ? trf('{0} · 工作区管理员', [workspace.ticker])
+                                    : trf('{0} · 游戏角色授权', [workspace.ticker]),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  color: Color(0xFF9A9AA0),
+                                  fontSize: 10.5,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        const Icon(
+                          Icons.swap_horiz_rounded,
+                          size: 18,
+                          color: Color(0xFF9A9AA0),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 22),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
+              child: Text(
+                tr('军团工作区').toUpperCase(),
+                style: const TextStyle(
+                  color: Color(0xFF6E6E73),
+                  fontSize: 10.5,
+                  fontWeight: FontWeight.w600,
+                  letterSpacing: 0.8,
+                ),
+              ),
+            ),
+            for (var i = 0; i < destinations.length; i++)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 0, 12, 4),
+                child: _DesktopNavTile(
+                  spec: destinations[i],
+                  selected: i == index,
+                  onTap: () => onSelected(i),
+                ),
+              ),
+            const Spacer(),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              child: Container(
+                height: 0.8,
+                color: Colors.white.withValues(alpha: 0.08),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 14, 12, 12),
+              child: Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(1.5),
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                        color: Colors.white.withValues(alpha: 0.16),
+                      ),
+                    ),
+                    child: EvePortrait(
+                      characterId: activeCharacterId,
+                      size: 34,
+                      borderRadius: BorderRadius.circular(17),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          activeCharacterName,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        const SizedBox(height: 1),
+                        Text(
+                          roleSummary,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: Color(0xFF9A9AA0),
+                            fontSize: 10.5,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: tr('刷新角色与权限'),
+                    onPressed: busy ? null : onRefresh,
+                    icon: const Icon(Icons.refresh_rounded, size: 17),
+                    style: IconButton.styleFrom(
+                      backgroundColor: Colors.white.withValues(alpha: 0.08),
+                      foregroundColor: Colors.white,
+                      disabledBackgroundColor: Colors.white.withValues(
+                        alpha: 0.04,
+                      ),
+                      disabledForegroundColor: const Color(0xFF6E6E73),
+                      minimumSize: const Size(34, 34),
+                      padding: EdgeInsets.zero,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(24, 0, 24, 16),
+              child: Text(
+                'EVE Legion ${AppConfig.appVersion}',
+                style: const TextStyle(
+                  color: Color(0xFF6E6E73),
+                  fontSize: 10.5,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _DesktopNavTile extends StatelessWidget {
+  const _DesktopNavTile({
+    required this.spec,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final _TabSpec spec;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final foreground = selected ? AppColors.ink : const Color(0xFFB5B5BA);
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(14),
+        hoverColor: Colors.white.withValues(alpha: 0.06),
+        splashColor: Colors.transparent,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          curve: Curves.easeOutCubic,
+          padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 11),
+          decoration: BoxDecoration(
+            color: selected ? Colors.white : Colors.transparent,
+            borderRadius: BorderRadius.circular(14),
+          ),
+          child: Row(
+            children: [
+              Icon(
+                selected ? spec.selectedIcon : spec.icon,
+                size: 19,
+                color: foreground,
+              ),
+              const SizedBox(width: 11),
+              Text(
+                spec.label,
+                style: TextStyle(
+                  fontSize: 14.5,
+                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                  color: foreground,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }
 
