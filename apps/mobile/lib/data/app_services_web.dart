@@ -369,6 +369,7 @@ class AppServices {
           profile,
           preferredId: workspaceId,
         );
+        await _persistSession(storage, host.session);
         if (workspace?.isAdmin == true) {
           try {
             await host.triggerSync(workspaceId);
@@ -380,6 +381,7 @@ class AppServices {
       }
       final login = await host.loginWithEve(token.accessToken);
       final profile = login.profile;
+      await _persistSession(storage, host.session);
       final workspace = await _resolveWorkspaceFor(
         host,
         storage,

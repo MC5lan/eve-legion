@@ -112,6 +112,11 @@ cert_ok() {
 if [[ -n "${FORCE_CERT:-}" ]] || ! cert_ok; then
   info "申请 Let's Encrypt IP 证书（$PUBLIC_IP，shortlived profile）"
   echo "    需要公网 TCP 80 可达（腾讯云轻量防火墙/安全组放行 80）；正在使用 acme.sh standalone..."
+  # A freshly installed Nginx may listen on :80 with its default site; free the
+  # port for acme.sh's HTTP-01 standalone server, then start Nginx after the
+  # certificate is installed. Our final Nginx config only listens on 443.
+  rm -f /etc/nginx/sites-enabled/default
+  systemctl stop nginx >/dev/null 2>&1 || true
   ACME_LOG="/var/log/eve-legion-cert.log"
   if ! "$ACME_BIN" --home "$ACME_HOME" --config-home "$ACME_HOME" \
       --set-default-ca --server letsencrypt >>"$ACME_LOG" 2>&1; then

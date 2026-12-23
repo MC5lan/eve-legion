@@ -156,13 +156,33 @@ jobs:
       - name: Fail Web build
         if: steps.web_build.outcome == 'failure'
         run: exit 1
-      - name: Build host executable
+      - name: Build host executable and server bundle
+        id: server_build
+        continue-on-error: true
         run: |
-          mkdir -p build
-          "$FLUTTER_DART" compile exe apps/host/bin/host.dart -o build/eve-legion-host
-      - name: Build server deployment bundle
-        run: bash tooling/server/build-bundle.sh
+          set -o pipefail
+          {
+            mkdir -p build
+            "$FLUTTER_DART" compile exe apps/host/bin/host.dart -o build/eve-legion-host
+            bash tooling/server/build-bundle.sh
+          } 2>&1 | tee /var/tmp/server-build.log
+      - name: Publish server bundle failure log
+        if: steps.server_build.outcome == 'failure'
+        run: |
+          set -e
+          test -f /var/tmp/server-build.log || echo "server build log was not captured" > /var/tmp/server-build.log
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          mkdir -p .ci-diagnostics
+          cp /var/tmp/server-build.log .ci-diagnostics/server-build.log
+          git add -f .ci-diagnostics/server-build.log
+          git commit -m "ci: server build failure log"
+          git push --force origin HEAD:refs/heads/ci-diag-server
+      - name: Fail server bundle
+        if: steps.server_build.outcome == 'failure'
+        run: exit 1
       - uses: actions/upload-artifact@v4
+        if: steps.server_build.outcome == 'success'
         with:
           name: eve-legion-server
           path: dist/eve-legion-server-*.tar.gz
