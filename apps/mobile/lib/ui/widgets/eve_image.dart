@@ -1,11 +1,14 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 import 'package:material_ui/material_ui.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
+import '../../core/eve_catalog.dart';
+import '../../core/theme/app_theme.dart';
 import '../../l10n/l10n.dart';
 import 'ios_widgets.dart';
 
@@ -373,9 +376,11 @@ class EvePortrait extends StatelessWidget {
   }
 }
 
-/// Real EVE type image: ship/structure render when available, otherwise the
-/// official type icon (blueprint images for BPs/BPCs).
-class EveTypeIcon extends StatelessWidget {
+/// Real EVE type image. Item thumbnails (official icon, ship/structure render
+/// and blueprint images) are bundled in the app and read from local storage,
+/// so browsing assets never depends on the image CDN or hits 503s. Types that
+/// are missing from the catalog fall back to the cached online image loader.
+class EveTypeIcon extends StatefulWidget {
   const EveTypeIcon({
     super.key,
     required this.typeId,
@@ -396,19 +401,160 @@ class EveTypeIcon extends StatelessWidget {
   final BoxFit fit;
 
   @override
+  State<EveTypeIcon> createState() => _EveTypeIconState();
+}
+
+class _EveTypeIconState extends State<EveTypeIcon> {
+  Uint8List? _bytes;
+  bool _checked = false;
+  bool _knownWithoutThumb = false;
+  bool _networkFallback = false;
+  int _generation = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void didUpdateWidget(covariant EveTypeIcon oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.typeId != widget.typeId) {
+      _bytes = null;
+      _checked = false;
+      _knownWithoutThumb = false;
+      _networkFallback = false;
+      _load();
+    }
+  }
+
+  Future<void> _load() async {
+    final generation = ++_generation;
+    final id = int.tryParse(widget.typeId);
+    Uint8List? bytes;
+    var knownWithoutThumb = false;
+    var networkFallback = false;
+    if (id != null) {
+      if (!EveCatalog.instance.loaded) {
+        try {
+          await EveCatalog.instance.load();
+        } on Object {
+          // Catalog unavailable: use the online loader below.
+        }
+      }
+      if (!mounted || generation != _generation) return;
+      if (EveCatalog.instance.loaded) {
+        final info = EveCatalog.instance.info(id);
+        if (info == null) {
+          networkFallback = true;
+        } else if (!info.hasThumb) {
+          knownWithoutThumb = true;
+        } else {
+          bytes = await EveCatalog.instance.thumbBytes(id);
+          if (!mounted || generation != _generation) return;
+        }
+      } else {
+        networkFallback = true;
+      }
+    } else {
+      networkFallback = true;
+    }
+    if (!mounted || generation != _generation) return;
+    setState(() {
+      _bytes = bytes;
+      _checked = true;
+      _knownWithoutThumb = knownWithoutThumb;
+      _networkFallback = networkFallback && bytes == null;
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
-    return EveImage(
-      category: 'types',
-      id: typeId,
-      variation: 'auto',
-      size: (size * 2).round().clamp(64, 256),
-      width: size,
-      height: size,
-      fit: fit,
-      preferRender: preferRender,
-      blueprintCopy: isBlueprintCopy,
-      blueprint: isBlueprint,
-      borderRadius: borderRadius ?? BorderRadius.circular(size * 0.24),
+    final size = widget.size;
+    final radius = widget.borderRadius ?? BorderRadius.circular(size * 0.24);
+    if (!_checked) {
+      return SkeletonBox(width: size, height: size, radius: radius.topLeft.x);
+    }
+    final bytes = _bytes;
+    if (bytes != null) {
+      return ClipRRect(
+        borderRadius: radius,
+        child: Image.memory(
+          bytes,
+          width: size,
+          height: size,
+          fit: widget.fit,
+          filterQuality: FilterQuality.medium,
+          gaplessPlayback: true,
+          errorBuilder: (context, error, stack) => _retryTile(size, radius),
+        ),
+      );
+    }
+    if (_knownWithoutThumb) {
+      // Some collectible categories (for example SKINs) have no image on the
+      // official service. Show a neutral category tile instead of a fake
+      // placeholder image and avoid a doomed network request.
+      return Container(
+        width: size,
+        height: size,
+        decoration: BoxDecoration(
+          color: AppColors.surfaceLow,
+          borderRadius: radius,
+          border: Border.all(color: AppColors.hairline),
+        ),
+        child: Icon(
+          Icons.category_outlined,
+          size: size * 0.48,
+          color: AppColors.textFaint,
+        ),
+      );
+    }
+    if (_networkFallback) {
+      return EveImage(
+        category: 'types',
+        id: widget.typeId,
+        variation: 'auto',
+        size: (size * 2).round().clamp(64, 256),
+        width: size,
+        height: size,
+        fit: widget.fit,
+        preferRender: widget.preferRender,
+        blueprintCopy: widget.isBlueprintCopy,
+        blueprint: widget.isBlueprint,
+        borderRadius: radius,
+      );
+    }
+    return _retryTile(size, radius);
+  }
+
+  Widget _retryTile(double size, BorderRadius radius) {
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () {
+        setState(() {
+          _bytes = null;
+          _checked = false;
+          _knownWithoutThumb = false;
+          _networkFallback = false;
+        });
+        _load();
+      },
+      child: Container(
+        width: size,
+        height: size,
+        decoration: BoxDecoration(
+          color: AppColors.surfaceLow,
+          borderRadius: radius,
+          border: Border.all(color: AppColors.hairline),
+        ),
+        alignment: Alignment.center,
+        child: Icon(
+          Icons.refresh_rounded,
+          size: size * 0.46,
+          color: AppColors.textFaint,
+        ),
+      ),
     );
   }
 }

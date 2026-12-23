@@ -3,6 +3,7 @@ import 'package:flutter_animate/flutter_animate.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../../l10n/l10n.dart';
 
 /// Fade + rise entrance used to stagger page sections.
 class Reveal extends StatelessWidget {
@@ -332,4 +333,213 @@ class IconTile extends StatelessWidget {
       child: Icon(icon, color: color, size: size * 0.52),
     );
   }
+}
+
+/// Fills one tab viewport without vertical scrolling. Content is laid out at
+/// the available width and scaled down only on unexpectedly short screens.
+class FixedTabBody extends StatelessWidget {
+  const FixedTabBody({
+    super.key,
+    required this.child,
+    this.padding = const EdgeInsets.fromLTRB(16, 4, 16, 88),
+  });
+
+  final Widget child;
+  final EdgeInsets padding;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final width = (constraints.maxWidth - padding.horizontal).clamp(
+          0.0,
+          double.infinity,
+        );
+        final height = (constraints.maxHeight - padding.vertical).clamp(
+          0.0,
+          double.infinity,
+        );
+        return Padding(
+          padding: padding,
+          child: SizedBox(
+            width: width,
+            height: height,
+            child: FittedBox(
+              alignment: Alignment.topCenter,
+              fit: BoxFit.scaleDown,
+              child: SizedBox(width: width, child: child),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// Shared back button + title + subtitle row for secondary windows.
+class SecondaryHeader extends StatelessWidget {
+  const SecondaryHeader({
+    super.key,
+    required this.title,
+    this.subtitle,
+    this.trailing,
+    this.leading,
+    this.onBack,
+  });
+
+  final String title;
+  final String? subtitle;
+  final Widget? trailing;
+  final Widget? leading;
+  final VoidCallback? onBack;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        IconButton(
+          tooltip: tr('返回'),
+          onPressed: onBack ?? () => Navigator.of(context).maybePop(),
+          icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 17),
+        ),
+        const SizedBox(width: 6),
+        if (leading != null) ...[leading!, const SizedBox(width: 10)],
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                title,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: -0.35,
+                  height: 1.2,
+                ),
+              ),
+              if (subtitle != null && subtitle!.isNotEmpty) ...[
+                const SizedBox(height: 2),
+                Text(
+                  subtitle!,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: AppColors.textMuted,
+                    fontSize: 12.5,
+                    height: 1.3,
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+        if (trailing != null) ...[const SizedBox(width: 6), trailing!],
+      ],
+    );
+  }
+}
+
+/// Previous/next page buttons with a page counter; avoids long vertical lists.
+class PagerBar extends StatelessWidget {
+  const PagerBar({
+    super.key,
+    required this.page,
+    required this.pageCount,
+    required this.onChanged,
+    this.label,
+  });
+
+  final int page;
+  final int pageCount;
+  final ValueChanged<int> onChanged;
+  final String? label;
+
+  @override
+  Widget build(BuildContext context) {
+    final safeCount = pageCount < 1 ? 1 : pageCount;
+    return SizedBox(
+      height: 42,
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          IconButton(
+            tooltip: tr('上一页'),
+            onPressed: page > 0 ? () => onChanged(page - 1) : null,
+            icon: const Icon(Icons.chevron_left_rounded, size: 21),
+            style: IconButton.styleFrom(minimumSize: const Size(36, 36)),
+          ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            child: Text(
+              label ?? trf('第 {0} / {1} 页', [page + 1, safeCount]),
+              style: const TextStyle(
+                color: AppColors.textMuted,
+                fontSize: 12.5,
+                fontWeight: FontWeight.w500,
+                fontFeatures: [FontFeature.tabularFigures()],
+              ),
+            ),
+          ),
+          IconButton(
+            tooltip: tr('下一页'),
+            onPressed: page < safeCount - 1 ? () => onChanged(page + 1) : null,
+            icon: const Icon(Icons.chevron_right_rounded, size: 21),
+            style: IconButton.styleFrom(minimumSize: const Size(36, 36)),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Fade-and-rise page content switch used by paginated windows.
+class PagedSwitcher extends StatelessWidget {
+  const PagedSwitcher({super.key, required this.page, required this.child});
+
+  final int page;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedSwitcher(
+      duration: const Duration(milliseconds: 220),
+      switchInCurve: Curves.easeOutCubic,
+      switchOutCurve: Curves.easeInCubic,
+      layoutBuilder: (currentChild, previousChildren) => Stack(
+        alignment: Alignment.topCenter,
+        children: [...previousChildren, ?currentChild],
+      ),
+      transitionBuilder: (child, animation) {
+        final offset = Tween<Offset>(
+          begin: const Offset(0, 0.025),
+          end: Offset.zero,
+        ).animate(animation);
+        return FadeTransition(
+          opacity: animation,
+          child: SlideTransition(position: offset, child: child),
+        );
+      },
+      child: KeyedSubtree(key: ValueKey<int>(page), child: child),
+    );
+  }
+}
+
+/// Rows that fit on one secondary window page without vertical scrolling.
+/// [fixedHeight] covers the header, search/filter rows, counters and gaps;
+/// [rowExtent] is the row height plus spacing; the standard page padding and
+/// pager bar height are included automatically.
+int fixedPageRows(
+  BuildContext context, {
+  required double fixedHeight,
+  required double rowExtent,
+  int min = 3,
+  int max = 12,
+}) {
+  final media = MediaQuery.of(context);
+  final usable =
+      media.size.height - media.padding.top - media.padding.bottom - 24 - 42;
+  final rows = ((usable - fixedHeight) / rowExtent).floor();
+  return rows.clamp(min, max);
 }

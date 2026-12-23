@@ -2,6 +2,7 @@ import 'package:eve_client/eve_client.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/eve_catalog.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/format.dart';
 import '../../core/utils/structure_status.dart';
@@ -220,8 +221,16 @@ class _StructuresScreenState extends ConsumerState<StructuresScreen> {
 
   bool _matches(HostStructure structure, String query) {
     if (query.isEmpty) return true;
+    final typeId = int.tryParse(structure.typeId);
     final fields = [
       structure.name ?? '',
+      typeId == null
+          ? (structure.typeName ?? '')
+          : EveCatalog.instance.displayName(
+              typeId,
+              fallback: structure.typeName,
+              prefix: tr('类型'),
+            ),
       structure.typeName ?? '',
       structure.typeId,
       structure.systemName ?? '',
@@ -421,9 +430,11 @@ class _StructureCard extends StatelessWidget {
     final name = structure.name?.trim().isNotEmpty == true
         ? structure.name!
         : trf('建筑 #{0}', [structure.structureId]);
-    final typeName = structure.typeName?.isNotEmpty == true
-        ? structure.typeName!
-        : trf('类型 #{0}', [structure.typeId]);
+    final typeName = EveCatalog.instance.displayName(
+      int.tryParse(structure.typeId) ?? 0,
+      fallback: structure.typeName,
+      prefix: tr('类型'),
+    );
     final systemName = structure.systemName?.isNotEmpty == true
         ? structure.systemName!
         : trf('星系 #{0}', [structure.systemId]);

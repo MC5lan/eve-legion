@@ -5,7 +5,7 @@
 ## 已在本机验证
 
 - `dart analyze`：`apps/mobile`、`apps/host`、`packages/eve_client`、`packages/eve_core`、`packages/eve_host` 无问题。
-- 71 个 Dart 测试通过：eve_core 30 + eve_host 24 + eve_client 10 + App 纯 Dart 7。
+- 76 个 Dart 测试通过：eve_core 30 + eve_host 29 + eve_client 10 + App 纯 Dart 7。
 - 本地嵌入主机 isolate 冒烟：`/v1/health` 与本地 secret 校验通过。
 - SSH 密钥往返冒烟通过；本机 sshd 上已验证主机指纹拦截、错误指纹拒绝与转发后的主机 API 访问。
 - 主机可执行文件 AOT 编译成功；最新 AOT 主机以临时 SQLite 实际启动，`/v1/health` 返回 200，SIGTERM 优雅退出，数据库 `user_version = 9`（26 张表，含钱包余额/流水/交易表）。
@@ -17,7 +17,8 @@
 
 - 用户已在 Android 真机安装并正常使用，真实 EVE 授权与军团数据已同步（成员、资产、钱包、流水、交易、建筑等页面可打开）。
 - 实测发现并已在 0.1.1 修复：界面中英混杂、排版/视觉廉价感、缺少搜索、图片为占位图标、部分资产名称显示 `类型 #20` / 位置 ID。
-- 0.1.1 新增能力需要在手机安装后复验：语言切换（我的 → 语言 / 登录页顶部）、真实 EVE 图片加载与离线缓存、各列表搜索、0.1.1 新版仪表盘与排版。
+- 0.2.0 白底黑字 iPhone 风格重构、真实图片（含舰船/建筑 `render` 缩略图）、按星系/办公室/建筑/舰船容器分组的资产页需要在手机安装后复验；确认无字母头像/占位图、无横向滑动切页、底部悬浮 Tab 与动效流畅。
+- 0.3.0 需复验：随包中英文物品名与缩略图（飞行模式/断网仍能显示物品图，不请求 CDN）、中文搜索（如“三钛合金”“护卫舰”）及英文分组搜索（Frigate/Mineral）、物品详情 HTML 描述与 showinfo 跳转、五个主界面一屏显示无需上下滚动、二级分页窗口翻页。
 
 ## GitHub Actions 已验证
 
@@ -92,4 +93,4 @@ App 默认内置当前 EVE 开发者应用的公开 client id 与回调；如需
 - SSE/后台推送尚未实现；系统告警和同步状态需要手动刷新或重新进入页面。
 - 钱包交易首次回填每个分栏最多 50 页，超过部分不会继续拉取；交易保留最近 30 天。
 - SQLite 数据库文件本身未加密（EVE token 已应用层加密）。
-- 本机无法执行 Flutter，WebView 真机兼容性尚未验证；Android/iOS release 编译已由 GitHub Actions 实际通过。
+- 本机无法执行 Flutter，0.2.0/0.3.0 界面的真机视觉、动效与随包资源加载需安装后复验；Android/iOS release 编译已由 GitHub Actions 实际通过。

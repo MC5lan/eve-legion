@@ -4,6 +4,7 @@ import 'package:eve_client/eve_client.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/eve_catalog.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/format.dart';
 import '../../state/data_providers.dart';
@@ -477,9 +478,11 @@ class _TransactionCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final isBuy = transaction.isBuy;
     final sideColor = isBuy ? AppColors.amber : AppColors.success;
-    final typeName = transaction.typeName?.trim().isNotEmpty == true
-        ? transaction.typeName!
-        : trf('物品 #{0}', [transaction.typeId]);
+    final typeName = EveCatalog.instance.displayName(
+      int.tryParse(transaction.typeId) ?? 0,
+      fallback: transaction.typeName,
+      prefix: tr('物品'),
+    );
     final locationName = transaction.locationName?.trim().isNotEmpty == true
         ? transaction.locationName!
         : trf('地点 #{0}', [transaction.locationId]);

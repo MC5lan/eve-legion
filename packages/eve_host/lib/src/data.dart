@@ -1,7 +1,17 @@
 import 'dart:convert';
 
 import 'database.dart';
+import 'localized_catalog.dart';
 import 'util.dart';
+
+/// Type ids whose localized (Chinese/English) names, groups or categories match
+/// [query]. English-only queries keep using the cached names in SQL; CJK
+/// queries use the bundled catalog so players can search with Chinese names.
+List<int> localizedTypeIdsForSearch(String query) {
+  final catalog = LocalizedCatalog.instance;
+  if (containsCjk(query)) return catalog.matchTypeIds(query);
+  return catalog.matchGroupCategoryIds(query);
+}
 
 /// Read models for the host API. Permission checks stay in the API layer so
 /// these methods are deterministic and easy to test.
@@ -177,6 +187,10 @@ class HostDataService {
     }
     if (query.isNotEmpty) {
       final pattern = _likePattern(query);
+      final localizedIds = localizedTypeIdsForSearch(query);
+      final localizedClause = localizedIds.isEmpty
+          ? ''
+          : ' OR a.type_id IN (${List.filled(localizedIds.length, '?').join(',')})';
       where.write('''
         AND (
           tn.name LIKE ? ESCAPE '\\' COLLATE NOCASE
@@ -187,9 +201,11 @@ class HostDataService {
           OR CAST(a.type_id AS TEXT) LIKE ? ESCAPE '\\'
           OR CAST(a.item_id AS TEXT) LIKE ? ESCAPE '\\'
           OR CAST(a.location_id AS TEXT) LIKE ? ESCAPE '\\'
+          $localizedClause
         )
       ''');
       params.addAll(List<Object?>.filled(8, pattern));
+      params.addAll(localizedIds);
     }
     const from = '''
       FROM assets a
@@ -584,6 +600,10 @@ class HostDataService {
     }
     if (query.isNotEmpty) {
       final pattern = _likePattern(query);
+      final localizedIds = localizedTypeIdsForSearch(query);
+      final localizedClause = localizedIds.isEmpty
+          ? ''
+          : ' OR t.type_id IN (${List.filled(localizedIds.length, '?').join(',')})';
       where.write('''
         AND (
           tn.name LIKE ? ESCAPE '\\' COLLATE NOCASE
@@ -592,9 +612,11 @@ class HostDataService {
           OR CAST(t.transaction_id AS TEXT) LIKE ? ESCAPE '\\'
           OR CAST(t.type_id AS TEXT) LIKE ? ESCAPE '\\'
           OR CAST(t.client_id AS TEXT) LIKE ? ESCAPE '\\'
+          $localizedClause
         )
       ''');
       params.addAll(List<Object?>.filled(6, pattern));
+      params.addAll(localizedIds);
     }
     const from = '''
       FROM wallet_transactions t

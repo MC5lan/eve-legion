@@ -148,3 +148,16 @@ final assetSummaryProvider = FutureProvider.autoDispose<HostAssetPage?>((
   if (workspace == null || !workspace.canView('assets')) return null;
   return _host(ref).assets(workspace.id, limit: 1);
 });
+
+/// Assets aggregated by solar system and holding location (office, structure,
+/// space, ship/container), used by the fixed one-screen assets overview and
+/// its drill-down system/location windows.
+final assetGroupsProvider = FutureProvider.autoDispose<HostAssetGroups?>((
+  ref,
+) async {
+  final workspace = ref.watch(
+    sessionControllerProvider.select((state) => state.workspace),
+  );
+  if (workspace == null || !workspace.canView('assets')) return null;
+  return _host(ref).assetGroups(workspace.id);
+});

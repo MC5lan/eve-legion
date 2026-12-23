@@ -1,4 +1,5 @@
 import 'package:eve_client/eve_client.dart';
+import 'package:flutter_animate/flutter_animate.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -17,11 +18,11 @@ import '../widgets/ios_widgets.dart';
 import '../widgets/space_backdrop.dart';
 import '../workspace_actions.dart';
 
+/// Command deck overview. Everything is visible on one screen without
+/// scrolling; detailed lists open in dedicated secondary windows.
 class DashboardTab extends ConsumerWidget {
   const DashboardTab({super.key, this.onNavigate});
 
-  /// Switches the root tab (0 dashboard, 1 members, 2 assets, 3 finance,
-  /// 4 profile).
   final ValueChanged<int>? onNavigate;
 
   @override
@@ -49,13 +50,14 @@ class DashboardTab extends ConsumerWidget {
     final alertsAsync = ref.watch(alertsProvider);
     final membersAsync = ref.watch(membersProvider);
     final walletsAsync = ref.watch(walletsProvider);
-    final assetAsync = ref.watch(assetSummaryProvider);
+    final groupsAsync = ref.watch(assetGroupsProvider);
 
     final alerts = alertsAsync.asData?.value.alerts ?? const <HostAlert>[];
     final structures = structuresAsync.asData?.value ?? const <HostStructure>[];
     final members = membersAsync.asData?.value ?? const <HostMember>[];
     final wallets = walletsAsync.asData?.value ?? const <HostWallet>[];
     final syncItems = syncAsync.asData?.value ?? const <SyncResourceStatus>[];
+    final groups = groupsAsync.asData?.value;
 
     final hasAuthorization = authorizationsAsync?.asData?.value.isNotEmpty;
     final authorizationsKnown =
@@ -65,15 +67,11 @@ class DashboardTab extends ConsumerWidget {
     for (final wallet in wallets) {
       walletTotal += double.tryParse(wallet.balance) ?? 0;
     }
-    final assetPage = assetAsync.asData?.value;
-    final canViewAssets = workspace.canView('assets');
-    final canViewWallets = workspace.canView('wallets');
 
     var activeMembers = 0;
     for (final member in members) {
       if (member.isActive) activeMembers++;
     }
-
     var urgentStructures = 0;
     var soonStructures = 0;
     for (final structure in structures) {
@@ -85,7 +83,6 @@ class DashboardTab extends ConsumerWidget {
         soonStructures++;
       }
     }
-
     final syncErrors = syncItems.where((item) => item.status == 'error').length;
     final latestSync = syncItems
         .map((item) => item.lastSuccessAt)
@@ -95,245 +92,212 @@ class DashboardTab extends ConsumerWidget {
           (latest, value) =>
               latest == null || value.isAfter(latest) ? value : latest,
         );
-
     final criticalAlerts = alerts
         .where((alert) => alert.severity == 'critical')
         .length;
 
-    return ListView(
-      physics: const BouncingScrollPhysics(
-        parent: AlwaysScrollableScrollPhysics(),
-      ),
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 112),
-      children: [
-        Reveal(
-          index: 0,
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      tr('指挥舱'),
-                      style: Theme.of(context).textTheme.headlineLarge,
-                    ),
-                    const SizedBox(height: 1),
-                    Text(
-                      trf('欢迎回来，{0}', [characterName]),
-                      style: const TextStyle(
-                        color: AppColors.textMuted,
-                        fontSize: 15,
-                        height: 1.35,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 8),
-              if (workspace.isCeo)
-                const Padding(
-                  padding: EdgeInsets.only(top: 8),
-                  child: Pill(
-                    label: 'CEO',
-                    color: AppColors.amber,
-                    icon: Icons.workspace_premium_outlined,
-                  ),
-                )
-              else if (workspace.isAdmin)
-                Padding(
-                  padding: const EdgeInsets.only(top: 8),
-                  child: Pill(
-                    label: tr('工作区管理员'),
-                    color: AppColors.secondary,
-                    icon: Icons.admin_panel_settings_outlined,
-                  ),
-                ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 14),
-        Reveal(
-          index: 1,
-          child: _HeroCard(
-            assetPage: assetPage,
-            canViewAssets: canViewAssets,
-            walletTotal: walletTotal,
-            canViewWallets: canViewWallets,
-            onTap: canViewAssets && onNavigate != null
-                ? () => onNavigate!(2)
-                : null,
-          ),
-        ),
-        const SizedBox(height: 12),
-        Reveal(
-          index: 2,
-          child: Column(
-            children: [
-              Row(
+    final canViewMembers = workspace.canView('members');
+    final canViewWallets = workspace.canView('wallets');
+
+    return SpaceBackdrop(
+      child: FixedTabBody(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Reveal(
+              index: 0,
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Expanded(
-                    child: FilledButton.icon(
-                      style: FilledButton.styleFrom(
-                        minimumSize: const Size(0, 46),
-                        padding: const EdgeInsets.symmetric(horizontal: 10),
-                      ),
-                      onPressed: session.busy
-                          ? null
-                          : () => syncWorkspaceNow(context, ref),
-                      icon: const Icon(Icons.cloud_sync_outlined, size: 18),
-                      label: Text(
-                        tr('立即同步'),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          tr('指挥舱'),
+                          style: Theme.of(context).textTheme.headlineLarge,
+                        ),
+                        const SizedBox(height: 1),
+                        Text(
+                          trf('欢迎回来，{0}', [characterName]),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: AppColors.textMuted,
+                            fontSize: 14,
+                            height: 1.3,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      style: OutlinedButton.styleFrom(
-                        minimumSize: const Size(0, 46),
-                        padding: const EdgeInsets.symmetric(horizontal: 10),
+                  if (workspace.isCeo)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: Pill(
+                        label: 'CEO',
+                        color: AppColors.amber,
+                        icon: Icons.workspace_premium_outlined,
                       ),
-                      onPressed: session.busy
-                          ? null
-                          : () => authorizeWorkspaceData(context, ref),
-                      icon: const Icon(Icons.verified_user_outlined, size: 18),
-                      label: Text(
-                        workspace.isAdmin
-                            ? tr('授权军团数据（EVE 登录）')
-                            : tr('授权我的角色作为数据源'),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+                    )
+                  else if (workspace.isAdmin)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: Pill(
+                        label: tr('工作区管理员'),
+                        color: AppColors.secondary,
+                        icon: Icons.admin_panel_settings_outlined,
                       ),
                     ),
-                  ),
                 ],
               ),
-              if (workspace.isAdmin &&
-                  authorizationsKnown &&
-                  hasAuthorization == false) ...[
-                const SizedBox(height: 10),
-                _AuthorizeCard(
-                  busy: session.busy,
-                  onAuthorize: () => authorizeWorkspaceData(context, ref),
-                ),
-              ],
-            ],
-          ),
-        ),
-        const SizedBox(height: 12),
-        Reveal(
-          index: 3,
-          child: Row(
-            children: [
-              Expanded(
-                child: _StatCard(
-                  icon: Icons.groups_rounded,
-                  color: AppColors.accent,
-                  label: tr('军团成员'),
-                  valueLabel: members.isEmpty ? '—' : '${members.length}',
-                  numeric: members.isEmpty ? null : members.length.toDouble(),
-                  hint: members.isEmpty
-                      ? tr('尚未同步')
-                      : trf('{0} 位活跃', [activeMembers]),
-                  onTap: workspace.canView('members') && onNavigate != null
-                      ? () => onNavigate!(1)
-                      : null,
-                ),
+            ),
+            const SizedBox(height: 10),
+            Reveal(
+              index: 1,
+              child: _HeroCard(
+                groups: groups,
+                walletTotal: walletTotal,
+                hasWallet: canViewWallets && wallets.isNotEmpty,
+                onTap: workspace.canView('assets') && onNavigate != null
+                    ? () => onNavigate!(2)
+                    : null,
               ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: _StatCard(
-                  icon: Icons.apartment_rounded,
-                  color: urgentStructures > 0
-                      ? AppColors.danger
-                      : soonStructures > 0
-                      ? AppColors.amber
-                      : AppColors.success,
-                  label: tr('建筑总数'),
-                  valueLabel: structures.isEmpty ? '—' : '${structures.length}',
-                  numeric: structures.isEmpty
-                      ? null
-                      : structures.length.toDouble(),
-                  hint: structures.isEmpty
-                      ? tr('尚未同步')
-                      : urgentStructures > 0
-                      ? trf('{0} 条紧急', [urgentStructures])
-                      : soonStructures > 0
-                      ? trf('{0} 条提醒', [soonStructures])
-                      : tr('燃料充足'),
-                  onTap: workspace.canView('structures')
-                      ? () => Navigator.of(context).push(
-                          MaterialPageRoute<void>(
-                            builder: (_) => const StructuresScreen(),
+            ),
+            const SizedBox(height: 10),
+            Reveal(
+              index: 2,
+              child: Column(
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: FilledButton.icon(
+                          style: FilledButton.styleFrom(
+                            minimumSize: const Size(0, 44),
+                            padding: const EdgeInsets.symmetric(horizontal: 8),
                           ),
-                        )
-                      : null,
+                          onPressed: session.busy
+                              ? null
+                              : () => syncWorkspaceNow(context, ref),
+                          icon: const Icon(Icons.cloud_sync_outlined, size: 17),
+                          label: Text(
+                            tr('立即同步'),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          style: OutlinedButton.styleFrom(
+                            minimumSize: const Size(0, 44),
+                            padding: const EdgeInsets.symmetric(horizontal: 8),
+                          ),
+                          onPressed: session.busy
+                              ? null
+                              : () => authorizeWorkspaceData(context, ref),
+                          icon: const Icon(
+                            Icons.verified_user_outlined,
+                            size: 17,
+                          ),
+                          label: Text(
+                            workspace.isAdmin ? tr('授权军团数据') : tr('授权数据源'),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  if (workspace.isAdmin &&
+                      authorizationsKnown &&
+                      hasAuthorization == false) ...[
+                    const SizedBox(height: 8),
+                    _AuthorizeRow(
+                      busy: session.busy,
+                      onAuthorize: () => authorizeWorkspaceData(context, ref),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            const SizedBox(height: 10),
+            Reveal(
+              index: 3,
+              child: _MetricsStrip(
+                membersKnown: membersAsync.hasValue,
+                memberCount: members.length,
+                activeCount: activeMembers,
+                canViewMembers: canViewMembers,
+                onMembers: canViewMembers && onNavigate != null
+                    ? () => onNavigate!(1)
+                    : null,
+                structuresKnown: structuresAsync.hasValue,
+                structureCount: structures.length,
+                urgentStructures: urgentStructures,
+                soonStructures: soonStructures,
+                canViewStructures: workspace.canView('structures'),
+                onStructures: workspace.canView('structures')
+                    ? () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => const StructuresScreen(),
+                        ),
+                      )
+                    : null,
+              ),
+            ),
+            const SizedBox(height: 10),
+            Reveal(
+              index: 4,
+              child: _StatusStrip(
+                syncErrors: syncErrors,
+                syncCount: syncItems.length,
+                latestSync: latestSync,
+                alerts: alerts,
+                criticalAlerts: criticalAlerts,
+                onOpenSync: () => _showSyncSheet(context, ref),
+                onOpenAlerts: alerts.isEmpty
+                    ? null
+                    : () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => const AlertsScreen(),
+                        ),
+                      ),
+              ),
+            ),
+            const SizedBox(height: 10),
+            Reveal(
+              index: 5,
+              child: _ShortcutRow(
+                workspace: workspace,
+                onOpenAdmin: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const WorkspaceAdminScreen(),
+                  ),
+                ),
+                onOpenDirectory: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const CorpDirectoryScreen(),
+                  ),
+                ),
+                onOpenStructures: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const StructuresScreen(),
+                  ),
+                ),
+                onOpenAlerts: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(builder: (_) => const AlertsScreen()),
                 ),
               ),
-            ],
-          ),
+            ),
+            const SizedBox(height: 10),
+            Reveal(index: 6, child: _VisibilityRow(workspace: workspace)),
+          ],
         ),
-        const SizedBox(height: 10),
-        Reveal(
-          index: 4,
-          child: _StatusStrip(
-            syncErrors: syncErrors,
-            syncCount: syncItems.length,
-            latestSync: latestSync,
-            alerts: alerts,
-            criticalAlerts: criticalAlerts,
-            onOpenSync: () => _showSyncSheet(context, ref),
-            onOpenAlerts: alerts.isEmpty
-                ? null
-                : () => Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                      builder: (_) => const AlertsScreen(),
-                    ),
-                  ),
-          ),
-        ),
-        const SizedBox(height: 12),
-        Reveal(
-          index: 5,
-          child: _ShortcutRow(
-            workspace: workspace,
-            onOpenAdmin: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(
-                builder: (_) => const WorkspaceAdminScreen(),
-              ),
-            ),
-            onOpenDirectory: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(
-                builder: (_) => const CorpDirectoryScreen(),
-              ),
-            ),
-            onOpenStructures: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(builder: (_) => const StructuresScreen()),
-            ),
-            onOpenAlerts: () => Navigator.of(context).push(
-              MaterialPageRoute<void>(builder: (_) => const AlertsScreen()),
-            ),
-          ),
-        ),
-        const SizedBox(height: 12),
-        Reveal(index: 6, child: _VisibilityCard(workspace: workspace)),
-        const SizedBox(height: 8),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 4),
-          child: Text(
-            tr('数据权限由你的 EVE 角色决定，工作区管理员可以设置例外授权。'),
-            style: const TextStyle(
-              color: AppColors.textFaint,
-              fontSize: 12,
-              height: 1.4,
-            ),
-          ),
-        ),
-      ],
+      ),
     );
   }
 
@@ -343,31 +307,27 @@ class DashboardTab extends ConsumerWidget {
       isScrollControlled: true,
       backgroundColor: Colors.white,
       showDragHandle: true,
-      builder: (sheetContext) => _SyncSheet(),
+      builder: (sheetContext) => const _SyncSheet(),
     );
   }
 }
 
 class _HeroCard extends StatelessWidget {
   const _HeroCard({
-    required this.assetPage,
-    required this.canViewAssets,
+    required this.groups,
     required this.walletTotal,
-    required this.canViewWallets,
+    required this.hasWallet,
     this.onTap,
   });
 
-  final HostAssetPage? assetPage;
-  final bool canViewAssets;
+  final HostAssetGroups? groups;
   final double walletTotal;
-  final bool canViewWallets;
+  final bool hasWallet;
   final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
-    final assetValue = assetPage?.estimatedValue;
-    final hasAssetValue = canViewAssets && assetValue != null;
-    final hasWallet = canViewWallets && walletTotal != 0;
+    final assetValue = groups?.estimatedValue;
     return PressableScale(
       onTap: onTap,
       scale: 0.985,
@@ -379,23 +339,23 @@ class _HeroCard extends StatelessWidget {
             end: Alignment.bottomRight,
             colors: [Color(0xFF1C1C1E), Color(0xFF0A0A0B)],
           ),
-          borderRadius: BorderRadius.circular(28),
+          borderRadius: BorderRadius.circular(24),
           boxShadow: const [
             BoxShadow(
-              color: Color(0x26000000),
-              blurRadius: 28,
-              offset: Offset(0, 12),
+              color: Color(0x24000000),
+              blurRadius: 24,
+              offset: Offset(0, 10),
             ),
           ],
         ),
         child: Stack(
           children: [
             Positioned(
-              right: -46,
-              top: -64,
+              right: -42,
+              top: -58,
               child: Container(
-                width: 180,
-                height: 180,
+                width: 160,
+                height: 160,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   color: Colors.white.withValues(alpha: 0.055),
@@ -403,11 +363,11 @@ class _HeroCard extends StatelessWidget {
               ),
             ),
             Positioned(
-              right: 42,
-              bottom: -86,
+              right: 46,
+              bottom: -80,
               child: Container(
-                width: 150,
-                height: 150,
+                width: 140,
+                height: 140,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   color: AppColors.accent.withValues(alpha: 0.16),
@@ -415,40 +375,40 @@ class _HeroCard extends StatelessWidget {
               ),
             ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
+              padding: const EdgeInsets.fromLTRB(17, 14, 17, 13),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Row(
                     children: [
                       Container(
-                        width: 28,
-                        height: 28,
+                        width: 25,
+                        height: 25,
                         decoration: BoxDecoration(
                           color: Colors.white.withValues(alpha: 0.12),
-                          borderRadius: BorderRadius.circular(9),
+                          borderRadius: BorderRadius.circular(8),
                         ),
                         child: const Icon(
                           Icons.trending_up_rounded,
                           color: Colors.white,
-                          size: 16,
+                          size: 15,
                         ),
                       ),
-                      const SizedBox(width: 8),
+                      const SizedBox(width: 7),
                       Expanded(
                         child: Text(
                           tr('预估资产价值'),
                           style: const TextStyle(
                             color: Color(0xFFD1D1D6),
-                            fontSize: 13.5,
+                            fontSize: 12.5,
                             fontWeight: FontWeight.w500,
                           ),
                         ),
                       ),
                       Container(
                         padding: const EdgeInsets.symmetric(
-                          horizontal: 9,
-                          vertical: 5,
+                          horizontal: 8,
+                          vertical: 4,
                         ),
                         decoration: BoxDecoration(
                           color: Colors.white.withValues(alpha: 0.10),
@@ -458,24 +418,24 @@ class _HeroCard extends StatelessWidget {
                           tr('Jita 卖单最低价'),
                           style: const TextStyle(
                             color: Color(0xFFE5E5EA),
-                            fontSize: 10.5,
+                            fontSize: 10,
                             fontWeight: FontWeight.w500,
                           ),
                         ),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 10),
-                  if (hasAssetValue)
+                  const SizedBox(height: 7),
+                  if (assetValue != null)
                     AnimatedNumber(
                       value: assetValue,
                       format: (value) => formatIsk(value.toString()),
                       style: const TextStyle(
                         color: Colors.white,
-                        fontSize: 34,
+                        fontSize: 31,
                         fontWeight: FontWeight.w700,
-                        letterSpacing: -0.9,
-                        height: 1.12,
+                        letterSpacing: -0.8,
+                        height: 1.1,
                       ),
                     )
                   else
@@ -483,93 +443,37 @@ class _HeroCard extends StatelessWidget {
                       '—',
                       style: TextStyle(
                         color: Colors.white,
-                        fontSize: 34,
+                        fontSize: 31,
                         fontWeight: FontWeight.w700,
-                        height: 1.12,
+                        height: 1.1,
                       ),
                     ),
-                  const SizedBox(height: 14),
+                  const SizedBox(height: 9),
                   Container(
                     height: 0.8,
                     color: Colors.white.withValues(alpha: 0.14),
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 8),
                   Row(
                     children: [
                       Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              tr('军团钱包余额合计'),
-                              style: const TextStyle(
-                                color: Color(0xFFA1A1A6),
-                                fontSize: 11.5,
-                              ),
-                            ),
-                            const SizedBox(height: 2),
-                            if (hasWallet)
-                              AnimatedNumber(
-                                value: walletTotal,
-                                format: (value) => formatIsk(value.toString()),
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w600,
-                                  letterSpacing: -0.2,
-                                ),
-                              )
-                            else
-                              const Text(
-                                '—',
-                                style: TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                          ],
+                        child: _HeroMetric(
+                          label: tr('军团钱包余额合计'),
+                          value: hasWallet
+                              ? formatIsk(walletTotal.toString())
+                              : '—',
                         ),
                       ),
                       Container(
                         width: 0.8,
-                        height: 30,
+                        height: 26,
                         color: Colors.white.withValues(alpha: 0.14),
                       ),
-                      const SizedBox(width: 14),
+                      const SizedBox(width: 12),
                       Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              tr('资产条目'),
-                              style: const TextStyle(
-                                color: Color(0xFFA1A1A6),
-                                fontSize: 11.5,
-                              ),
-                            ),
-                            const SizedBox(height: 2),
-                            if (assetPage != null)
-                              AnimatedNumber(
-                                value: assetPage!.totalItems.toDouble(),
-                                format: (value) => '${value.round()}',
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w600,
-                                  letterSpacing: -0.2,
-                                ),
-                              )
-                            else
-                              const Text(
-                                '—',
-                                style: TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                          ],
+                        child: _HeroMetric(
+                          label: tr('资产条目'),
+                          value: groups == null ? '—' : '${groups!.totalItems}',
                         ),
                       ),
                     ],
@@ -584,8 +488,43 @@ class _HeroCard extends StatelessWidget {
   }
 }
 
-class _AuthorizeCard extends StatelessWidget {
-  const _AuthorizeCard({required this.busy, required this.onAuthorize});
+class _HeroMetric extends StatelessWidget {
+  const _HeroMetric({required this.label, required this.value});
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(color: Color(0xFFA1A1A6), fontSize: 10.5),
+        ),
+        const SizedBox(height: 1),
+        Text(
+          value,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(
+            color: Colors.white,
+            fontSize: 14.5,
+            fontWeight: FontWeight.w600,
+            letterSpacing: -0.2,
+            fontFeatures: [FontFeature.tabularFigures()],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _AuthorizeRow extends StatelessWidget {
+  const _AuthorizeRow({required this.busy, required this.onAuthorize});
 
   final bool busy;
   final VoidCallback onAuthorize;
@@ -594,47 +533,29 @@ class _AuthorizeCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return GlassPanel(
       glowColor: AppColors.amber,
-      padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
+      padding: const EdgeInsets.fromLTRB(10, 7, 8, 7),
+      radius: 15,
       child: Row(
         children: [
           const IconTile(
             icon: Icons.verified_user_outlined,
             color: AppColors.amber,
-            size: 36,
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  tr('尚未授权军团数据'),
-                  style: const TextStyle(
-                    fontSize: 14.5,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  tr('管理员需要授权一个拥有军团数据权限的 EVE 角色，主机才能开始同步。'),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    color: AppColors.textMuted,
-                    fontSize: 12,
-                    height: 1.35,
-                  ),
-                ),
-              ],
-            ),
+            size: 28,
+            radius: 8,
           ),
           const SizedBox(width: 8),
-          FilledButton(
-            style: FilledButton.styleFrom(
-              minimumSize: const Size(0, 38),
-              padding: const EdgeInsets.symmetric(horizontal: 12),
+          Expanded(
+            child: Text(
+              tr('尚未授权军团数据'),
+              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
             ),
+          ),
+          TextButton(
             onPressed: busy ? null : onAuthorize,
+            style: TextButton.styleFrom(
+              minimumSize: const Size(0, 30),
+              padding: const EdgeInsets.symmetric(horizontal: 10),
+            ),
             child: Text(tr('授权 EVE 数据')),
           ),
         ],
@@ -643,94 +564,194 @@ class _AuthorizeCard extends StatelessWidget {
   }
 }
 
-class _StatCard extends StatelessWidget {
-  const _StatCard({
-    required this.icon,
-    required this.color,
-    required this.label,
-    required this.valueLabel,
-    this.numeric,
-    required this.hint,
-    this.onTap,
+class _MetricsStrip extends StatelessWidget {
+  const _MetricsStrip({
+    required this.membersKnown,
+    required this.memberCount,
+    required this.activeCount,
+    required this.canViewMembers,
+    this.onMembers,
+    required this.structuresKnown,
+    required this.structureCount,
+    required this.urgentStructures,
+    required this.soonStructures,
+    required this.canViewStructures,
+    this.onStructures,
   });
 
-  final IconData icon;
-  final Color color;
-  final String label;
-  final String valueLabel;
-  final double? numeric;
-  final String hint;
-  final VoidCallback? onTap;
+  final bool membersKnown;
+  final int memberCount;
+  final int activeCount;
+  final bool canViewMembers;
+  final VoidCallback? onMembers;
+  final bool structuresKnown;
+  final int structureCount;
+  final int urgentStructures;
+  final int soonStructures;
+  final bool canViewStructures;
+  final VoidCallback? onStructures;
 
   @override
   Widget build(BuildContext context) {
-    return PressableScale(
-      onTap: onTap,
-      child: GlassPanel(
-        padding: const EdgeInsets.fromLTRB(14, 12, 12, 13),
-        radius: 22,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                IconTile(icon: icon, color: color, size: 32),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: AppColors.textMuted,
-                      fontSize: 12.5,
-                      fontWeight: FontWeight.w500,
+    final structureColor = urgentStructures > 0
+        ? AppColors.danger
+        : soonStructures > 0
+        ? AppColors.amber
+        : AppColors.success;
+    final structureHint = !structuresKnown
+        ? tr('尚未同步')
+        : structureCount == 0
+        ? tr('尚未同步')
+        : urgentStructures > 0
+        ? trf('{0} 条紧急', [urgentStructures])
+        : soonStructures > 0
+        ? trf('{0} 条提醒', [soonStructures])
+        : tr('燃料充足');
+    final memberHint = !membersKnown || memberCount == 0
+        ? tr('尚未同步')
+        : trf('{0} 位活跃', [activeCount]);
+    return GlassPanel(
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+      radius: 18,
+      child: Row(
+        children: [
+          Expanded(
+            child: PressableScale(
+              onTap: onMembers,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
+                child: Row(
+                  children: [
+                    const IconTile(
+                      icon: Icons.groups_rounded,
+                      color: AppColors.accent,
+                      size: 30,
+                      radius: 9,
                     ),
-                  ),
-                ),
-                if (onTap != null)
-                  const Icon(
-                    Icons.chevron_right_rounded,
-                    size: 18,
-                    color: AppColors.textFaint,
-                  ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            if (numeric != null)
-              AnimatedNumber(
-                value: numeric!,
-                format: (value) => '${value.round()}',
-                style: const TextStyle(
-                  fontSize: 27,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: -0.6,
-                  height: 1.1,
-                ),
-              )
-            else
-              Text(
-                valueLabel,
-                style: const TextStyle(
-                  fontSize: 27,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: -0.6,
-                  height: 1.1,
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Text(
+                                membersKnown && canViewMembers
+                                    ? '$memberCount'
+                                    : '—',
+                                style: const TextStyle(
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.w700,
+                                  height: 1.1,
+                                  letterSpacing: -0.3,
+                                  fontFeatures: [FontFeature.tabularFigures()],
+                                ),
+                              ),
+                              const SizedBox(width: 5),
+                              Flexible(
+                                child: Text(
+                                  tr('军团成员'),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    color: AppColors.textMuted,
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 1),
+                          Text(
+                            memberHint,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: AppColors.textFaint,
+                              fontSize: 10.5,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
               ),
-            const SizedBox(height: 3),
-            Text(
-              hint,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                color: color == AppColors.success ? AppColors.textMuted : color,
-                fontSize: 11.5,
-                fontWeight: FontWeight.w500,
+            ),
+          ),
+          Container(width: 0.8, height: 28, color: AppColors.hairline),
+          Expanded(
+            child: PressableScale(
+              onTap: onStructures,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
+                child: Row(
+                  children: [
+                    IconTile(
+                      icon: Icons.apartment_rounded,
+                      color: canViewStructures
+                          ? structureColor
+                          : AppColors.textFaint,
+                      size: 30,
+                      radius: 9,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Text(
+                                structuresKnown && canViewStructures
+                                    ? '$structureCount'
+                                    : '—',
+                                style: const TextStyle(
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.w700,
+                                  height: 1.1,
+                                  letterSpacing: -0.3,
+                                  fontFeatures: [FontFeature.tabularFigures()],
+                                ),
+                              ),
+                              const SizedBox(width: 5),
+                              Flexible(
+                                child: Text(
+                                  tr('建筑总数'),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    color: AppColors.textMuted,
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 1),
+                          Text(
+                            structureHint,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: urgentStructures > 0 || soonStructures > 0
+                                  ? structureColor
+                                  : AppColors.textFaint,
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -778,25 +799,22 @@ class _StatusStrip extends StatelessWidget {
         ? trf('{0} 条紧急告警', [criticalAlerts])
         : trf('{0} 条提醒', [alerts.length]);
     return GlassPanel(
-      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
-      radius: 20,
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
+      radius: 18,
       child: Row(
         children: [
           Expanded(
             child: PressableScale(
               onTap: onOpenSync,
               child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 8,
-                ),
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 7),
                 child: Row(
                   children: [
                     _StatusDot(
                       color: syncColor,
                       pulse: syncErrors == 0 && syncCount > 0,
                     ),
-                    const SizedBox(width: 8),
+                    const SizedBox(width: 7),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -804,11 +822,10 @@ class _StatusStrip extends StatelessWidget {
                           Text(
                             tr('同步状态'),
                             style: const TextStyle(
-                              fontSize: 13.5,
+                              fontSize: 12.5,
                               fontWeight: FontWeight.w600,
                             ),
                           ),
-                          const SizedBox(height: 1),
                           Text(
                             syncCount == 0
                                 ? syncLabel
@@ -819,7 +836,7 @@ class _StatusStrip extends StatelessWidget {
                               color: syncErrors > 0
                                   ? AppColors.danger
                                   : AppColors.textMuted,
-                              fontSize: 11.5,
+                              fontSize: 10.5,
                             ),
                           ),
                         ],
@@ -830,19 +847,16 @@ class _StatusStrip extends StatelessWidget {
               ),
             ),
           ),
-          Container(width: 0.8, height: 30, color: AppColors.hairline),
+          Container(width: 0.8, height: 26, color: AppColors.hairline),
           Expanded(
             child: PressableScale(
               onTap: onOpenAlerts,
               child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 8,
-                ),
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 7),
                 child: Row(
                   children: [
                     _StatusDot(color: alertColor, pulse: criticalAlerts == 0),
-                    const SizedBox(width: 8),
+                    const SizedBox(width: 7),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -850,11 +864,10 @@ class _StatusStrip extends StatelessWidget {
                           Text(
                             tr('系统告警'),
                             style: const TextStyle(
-                              fontSize: 13.5,
+                              fontSize: 12.5,
                               fontWeight: FontWeight.w600,
                             ),
                           ),
-                          const SizedBox(height: 1),
                           Text(
                             alertLabel,
                             maxLines: 1,
@@ -863,7 +876,7 @@ class _StatusStrip extends StatelessWidget {
                               color: criticalAlerts > 0
                                   ? AppColors.danger
                                   : AppColors.textMuted,
-                              fontSize: 11.5,
+                              fontSize: 10.5,
                             ),
                           ),
                         ],
@@ -889,19 +902,14 @@ class _StatusDot extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final dot = Container(
-      width: 9,
-      height: 9,
+      width: 8,
+      height: 8,
       decoration: BoxDecoration(color: color, shape: BoxShape.circle),
     );
     if (!pulse) return dot;
-    return TweenAnimationBuilder<double>(
-      tween: Tween(begin: 0.55, end: 1),
-      duration: const Duration(milliseconds: 1300),
-      curve: Curves.easeInOut,
-      builder: (context, value, child) => Opacity(opacity: value, child: child),
-      onEnd: () {},
-      child: dot,
-    );
+    return dot
+        .animate(onPlay: (controller) => controller.repeat(reverse: true))
+        .fadeIn(duration: 1200.ms, begin: 0.45);
   }
 }
 
@@ -982,21 +990,21 @@ class _ShortcutTile extends StatelessWidget {
     return PressableScale(
       onTap: onTap,
       child: GlassPanel(
-        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 11),
-        radius: 18,
+        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 8),
+        radius: 16,
         child: Column(
           children: [
-            IconTile(icon: icon, color: color, size: 34, radius: 11),
-            const SizedBox(height: 7),
+            IconTile(icon: icon, color: color, size: 28, radius: 9),
+            const SizedBox(height: 5),
             Text(
               label,
               textAlign: TextAlign.center,
-              maxLines: 2,
+              maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: const TextStyle(
-                fontSize: 11.5,
+                fontSize: 11,
                 fontWeight: FontWeight.w600,
-                height: 1.25,
+                height: 1.2,
               ),
             ),
           ],
@@ -1006,15 +1014,16 @@ class _ShortcutTile extends StatelessWidget {
   }
 }
 
-class _VisibilityCard extends StatelessWidget {
-  const _VisibilityCard({required this.workspace});
+class _VisibilityRow extends StatelessWidget {
+  const _VisibilityRow({required this.workspace});
 
   final WorkspaceAccess workspace;
 
   @override
   Widget build(BuildContext context) {
     return GlassPanel(
-      padding: const EdgeInsets.fromLTRB(14, 12, 14, 13),
+      padding: const EdgeInsets.fromLTRB(12, 9, 12, 9),
+      radius: 16,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -1022,41 +1031,44 @@ class _VisibilityCard extends StatelessWidget {
             children: [
               const Icon(
                 Icons.visibility_outlined,
-                size: 17,
+                size: 15,
                 color: AppColors.textMuted,
               ),
-              const SizedBox(width: 7),
+              const SizedBox(width: 6),
               Text(
                 tr('我的可见范围'),
                 style: const TextStyle(
                   fontWeight: FontWeight.w600,
-                  fontSize: 14.5,
+                  fontSize: 12.5,
                 ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: workspace.effectiveModules.isEmpty
+                    ? Text(
+                        tr('暂无可见模块'),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: AppColors.amber,
+                          fontSize: 11,
+                        ),
+                      )
+                    : Wrap(
+                        alignment: WrapAlignment.end,
+                        spacing: 4,
+                        runSpacing: 4,
+                        children: [
+                          for (final module in dataModuleOrder)
+                            if (workspace.effectiveModules.contains(module))
+                              Pill(label: moduleLabel(module)),
+                        ],
+                      ),
               ),
             ],
           ),
-          const SizedBox(height: 9),
-          if (workspace.effectiveModules.isEmpty)
-            Text(
-              tr('当前没有可查看的军团数据。请检查角色是否仍在军团内，以及游戏内职位。'),
-              style: const TextStyle(
-                color: AppColors.amber,
-                fontSize: 13,
-                height: 1.45,
-              ),
-            )
-          else
-            Wrap(
-              spacing: 6,
-              runSpacing: 6,
-              children: [
-                for (final module in dataModuleOrder)
-                  if (workspace.effectiveModules.contains(module))
-                    Pill(label: moduleLabel(module)),
-              ],
-            ),
           if (workspace.overrides.isNotEmpty) ...[
-            const SizedBox(height: 9),
+            const SizedBox(height: 5),
             Text(
               trf('例外授权：{0}', [
                 workspace.overrides.entries
@@ -1066,7 +1078,9 @@ class _VisibilityCard extends StatelessWidget {
                     )
                     .join('，'),
               ]),
-              style: const TextStyle(color: AppColors.textMuted, fontSize: 12),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(color: AppColors.textMuted, fontSize: 11),
             ),
           ],
         ],
@@ -1076,6 +1090,8 @@ class _VisibilityCard extends StatelessWidget {
 }
 
 class _SyncSheet extends ConsumerWidget {
+  const _SyncSheet();
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final statusAsync = ref.watch(syncStatusProvider);
@@ -1105,23 +1121,25 @@ class _SyncSheet extends ConsumerWidget {
                   ),
                 ],
               ),
-              const SizedBox(height: 4),
+              const SizedBox(height: 2),
               Text(
                 tr('还没有同步记录。授权数据并点击“立即同步”后，这里会显示每个资源的结果。'),
                 style: const TextStyle(
                   color: AppColors.textMuted,
-                  fontSize: 13,
+                  fontSize: 12.5,
                   height: 1.4,
                 ),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 10),
               Flexible(
                 child: statusAsync.when(
                   data: (list) {
                     if (list.isEmpty) {
-                      return const EmptyState(
-                        icon: Icons.sync_rounded,
-                        title: '—',
+                      return GlassPanel(
+                        child: EmptyState(
+                          icon: Icons.sync_rounded,
+                          title: tr('还没有同步记录'),
+                        ),
                       );
                     }
                     return ListView.separated(
@@ -1129,7 +1147,7 @@ class _SyncSheet extends ConsumerWidget {
                       physics: const BouncingScrollPhysics(),
                       itemCount: list.length,
                       separatorBuilder: (_, _) =>
-                          const Divider(height: 1, indent: 22),
+                          const Divider(height: 1, indent: 18),
                       itemBuilder: (context, index) =>
                           _SyncSheetRow(item: list[index]),
                     );
@@ -1138,12 +1156,14 @@ class _SyncSheet extends ConsumerWidget {
                     padding: EdgeInsets.symmetric(vertical: 24),
                     child: Center(child: CircularProgressIndicator()),
                   ),
-                  error: (error, stack) => EmptyState(
-                    icon: Icons.error_outline_rounded,
-                    title: tr('同步状态读取失败。'),
-                    action: TextButton(
-                      onPressed: () => ref.invalidate(syncStatusProvider),
-                      child: Text(tr('重试')),
+                  error: (error, stack) => GlassPanel(
+                    child: EmptyState(
+                      icon: Icons.error_outline_rounded,
+                      title: tr('同步状态读取失败。'),
+                      action: TextButton(
+                        onPressed: () => ref.invalidate(syncStatusProvider),
+                        child: Text(tr('重试')),
+                      ),
                     ),
                   ),
                 ),
@@ -1170,7 +1190,7 @@ class _SyncSheetRow extends StatelessWidget {
         ? AppColors.success
         : AppColors.textMuted;
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 11),
+      padding: const EdgeInsets.symmetric(vertical: 9),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -1187,7 +1207,7 @@ class _SyncSheetRow extends StatelessWidget {
                   resourceLabel(item.resource),
                   style: const TextStyle(
                     fontWeight: FontWeight.w500,
-                    fontSize: 14.5,
+                    fontSize: 14,
                   ),
                 ),
               ),
@@ -1195,29 +1215,32 @@ class _SyncSheetRow extends StatelessWidget {
                 syncStatusLabel(item.status),
                 style: TextStyle(
                   color: color,
-                  fontSize: 12.5,
+                  fontSize: 12,
                   fontWeight: FontWeight.w600,
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 3),
+          const SizedBox(height: 2),
           Padding(
             padding: const EdgeInsets.only(left: 16),
             child: Text(
               trf('最近成功 {0}', [formatRelative(item.lastSuccessAt)]),
-              style: const TextStyle(color: AppColors.textFaint, fontSize: 12),
+              style: const TextStyle(
+                color: AppColors.textFaint,
+                fontSize: 11.5,
+              ),
             ),
           ),
           if (isError && item.lastErrorMessage != null) ...[
-            const SizedBox(height: 4),
+            const SizedBox(height: 3),
             Padding(
               padding: const EdgeInsets.only(left: 16),
               child: Text(
                 item.lastErrorMessage!,
                 style: const TextStyle(
                   color: AppColors.danger,
-                  fontSize: 12,
+                  fontSize: 11.5,
                   height: 1.4,
                 ),
               ),

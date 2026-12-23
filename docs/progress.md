@@ -2,6 +2,14 @@
 
 ## 已完成
 
+## 0.3.0 更新（随包物品数据与一屏布局）
+
+- 随包物品目录：`apps/mobile/assets/eve_data/catalog.json.gz` 内置 54,147 个 typeID 的中英文名、分组/类别与描述，`thumbs.bin` 内置 20,424 张 WebP（icon 64px / render 128px / blueprint），由 `tooling/eve_data/build_catalog.py` 从 Fuzzwork SDE（2026-12-17）与 `images.evetech.net` 生成；`EveCatalog` 启动加载词典、首次需要时把缩略图二进制复制到应用支持目录并按偏移读取。31 个已发布类型在官方图片服务返回 404/400 或无图，不包含缩略图（目录中显示中性类别图标，不请求在线 CDN）。
+- 中文/英文搜索：`packages/eve_host/lib/src/type_names.g.dart`（约 1.25MB）保存同样的名称/分组/类别，主机在资产与市场交易 SQL 中匹配中文名称/分组/类别；英文精确分组/类别名（Frigate/Mineral 等）也可匹配。本地名称只用于真实 typeID（避免与角色/空间站等 ID 冲突），缺失名称同步时也可先用本地英文名写入 `universe_names`。
+- HTML 渲染：`EveHtmlText` 支持 EVE 字段中的 `a/url showinfo`、`font color/size`、`color`、`b/i/em/u`、`br/p/div/li/tr`、HTML 实体与未知标签剔除；浅色文字自动压暗；`ItemDetailScreen` 显示随包缩略图、中英文标题、类别/分组、描述、持仓/交易摘要，并支持点击 showinfo 链接跳转。
+- 一屏布局：五个主 Tab 用 `FixedTabBody`（可自适应缩放但不滚动）改为固定一屏概览；原长列表改为二级分页窗口：`MembersListScreen`、`MemberEventsScreen`、`AssetSystemsScreen`、`AssetSystemScreen`、`AssetLocationScreen`、`AssetSearchScreen`、`AssetEventsScreen`、`DataSourcesScreen`；共享 `SecondaryHeader`、`PagerBar`、`PagedSwitcher`。资产/交易的二级列表与位置页只保留必要滚动列表或分页，主界面无需上下滑动即可看到全貌。
+- 新增主机测试：`localized_catalog_test.dart`（2）与 `localized_search_test.dart`（2），覆盖中英文名称、分组/类别匹配与资产/交易中文 SQL 搜索；全仓 76 个测试通过（eve_core 30 + eve_host 29 + eve_client 10 + App 7）。
+
 - `eve_core`
   - EVE SSO 原生 PKCE（verifier/challenge、state、授权 URL、回调解析）。
   - EVE JWT 校验（RS256、JWKS 元数据加载/缓存、issuer、audience、expiry、sub、scp）。
@@ -26,6 +34,7 @@
   - 成员身份与权限刷新：首次成功成员同步后，主机用 active 成员快照优先于登录时保存的军团 id 判断 `isCorpMember`；成员离开军团后即使没有重新登录，数据可见性也会被收回。首次成员同步之前回退到登录快照。
   - 资产名称缓存：schema v4 新增 `universe_names`，通过公开 ESI `/universe/names/` 批量解析资产类型与位置名称；成功响应的未命中 id 会负缓存，查询失败不破坏资产快照。数据 API 返回 `typeName`、`locationName` 及类别，资产变动包含物品名称。
   - 数据 API：`/members`、`/member-events`、`/assets`、`/asset-events`、`/wallets`、`/wallet-journal`、`/wallet-transactions`、`/structures`、`/alerts`、`/sync-status`、手动 `/sync`；读写接口按当前角色的有效模块门禁，非管理员不能手动触发同步。
+  - schema v10：新增 `universe_stations` 缓存空间站所属星系与类型；`/assets` 支持 `location_id` 和星系/位置类型字段；新增 `/assets/groups`（按星系 → 位置聚合，包含条目数、类型数、数量、估值、估值缺失数）。
   - 主机可执行程序：`apps/host` 读取环境变量、监听 `127.0.0.1`、定时 worker 调用 `syncAllDue`、优雅退出；已编译为 AOT 并实际启动验证 `/v1/health` 返回 200。
   - 部署预设：`build-linux.sh`、`install.sh`、systemd 单元、`add-manager-key.sh`（将 SSH 公钥限制为仅转发到主机 API）。
   - 服务端测试：覆盖登录、工作区、邀请、角色可见性、App 例外、会话轮换、本地主机 secret、Token 加密和授权管理。
@@ -34,7 +43,7 @@
   - 新增 10 个 Mock HTTP 客户端测试（登录、401 refresh 重试、错误码、健康检查、工作区管理调用、资产名称字段解析、Title/分栏解析、钱包流水分栏/分页解析、钱包交易解析、告警解析）。
 - Flutter 客户端（`apps/mobile`）
   - 启动时由 `AppServices` 启动本地嵌入主机 isolate（SQLite + 加密的 EVE token），读取会话并进入应用；启动失败有独立错误页。
-  - 视觉：0.1.1 重做为克制的深色设计系统（纯色背景、扁平卡片、统一字号/圆角/按钮），移除星空动画与玻璃模糊。
+  - 视觉（0.2.0）：白底黑字 iPhone 风格（iOS 大标题字号层、白色圆角卡片/细边框、黑色主按钮、圆形浅灰图标按钮、悬浮毛玻璃胶囊 Tab 栏）；不提供左右滑动切页，点击 Tab 淡入切换并保持各页状态。
   - 登录页（EVE PKCE，client id 缺失时给出构建提示）、工作区引导页（创建/邀请码）、底部 5 个 Tab：指挥舱、人员、物资、财务、我的。
   - EVE 登录与数据授权默认在 App 内 WebView 中打开 EVE 官方页面，外层为品牌外壳（顶栏、来源 host、加载进度、错误重试）；不向官方页面注入 CSS/JS，不读取或保存 EVE 密码。加载失败时错误页提供系统浏览器备用入口。
   - 指挥舱：角色/工作区、数据授权、管理员手动同步、同步状态、可见模块与例外摘要。存在告警时显示摘要卡和“查看系统告警”入口；告警页显示主机派生的紧急/提醒告警、燃油与同步失败详情，并可下拉刷新。
@@ -46,6 +55,9 @@
   - 搜索：成员、建筑、告警、军团资料、工作区成员为即输即筛；资产、钱包流水、市场交易使用主机端 `q` 查询并支持分页搜索与 350ms 防抖。主机 `/assets`、`/wallet-journal`、`/wallet-transactions` 新增 `q` 参数（名称/描述/原因/交易对象/ID 模糊匹配，LIKE 特殊字符转义）。
   - 指挥舱重做：真实钱包合计、资产估值、成员数、建筑数与燃料摘要、告警卡、同步状态、可见范围与快捷入口；成员页加头像/搜索/活跃筛选；资产页加真实图标、整合统计与估值卡；财务/我的页收紧层级，“我的”加入语言切换、真实头像与军团徽标。
   - 资产名称解析修复：ESI `/universe/names/` 只接受 int32 ID；主机现在过滤超出范围的玩家建筑位置 ID（并缓存为未命中）后再分批请求，避免整批名称解析失败。
+  - 动效：品牌标持续轻浮动、内容错峰淡入上移（`Reveal`）、按压缩放 + 轻触反馈（`PressableScale`）、数值滚动计数（`AnimatedNumber`）、分段控件滑块（`AppSegmented`）、星系折叠卡片 AnimatedSize/AnimatedRotation、骨架闪动（`SkeletonBox`/`ListSkeleton`）、Tab 切换淡入、iOS 风格页面推入转场；遵循“一屏看全貌、不同入口分别查看”。
+  - 真实图片：0.2.0 移除全部字母头像/图标占位图；角色头像、军团徽标、物品与建筑图片来自 EVE 图片服务，按 `/types/{id}` 变体选择 `render`（舰船/建筑）/`icon`/`bpc`/`bp`，首次加载后磁盘缓存；加载中为闪动骨架，失败显示刷新按钮（点击重试）。
+  - 资产分组：schema v10 新增 `universe_stations`，同步时用公共 `/universe/stations/{id}/` 缓存空间站所属星系与类型；资产 API 增加 `systemId`/`systemName`/`locationTypeId` 与 `location_id` 过滤，新增 `/assets/groups` 按星系与位置聚合；移动端资产页默认显示汇总 + 星系卡片（可展开为办公室/建筑/太空/舰船容器位置行并显示真实位置图片），点位置进入分页、可搜索的位置资产页；搜索框对全部资产服务端搜索。
   - App 纯 Dart 测试 7 个：3 个认证测试（登录回调驱动 PKCE 换取 token、关闭登录取消、state 不匹配拒绝）、2 个告警文案测试和 2 个中英文词典/切换测试。
   - 客户端源文件已通过 `dart analyze`；本机嵌入式主机 isolate 通过 Linux pure-Dart 冒烟启动，`/v1/health` 与本地 secret 校验通过。
 - 远程主机（SSH）
@@ -59,7 +71,7 @@
   - 按 Flutter 3.50 模板生成 `apps/mobile/android` 与 `apps/mobile/ios`，应用 ID `com.evelegion.app`，iOS 使用 Swift Package Manager。
   - EVE 回调已登记为 `eveauthlegion://sso/callback`，Android Intent Filter 与 iOS URL Types 使用同一 scheme。AppConfig 默认内置已提供的公开 client id，可用 `EVE_CLIENT_ID`/`EVE_REDIRECT_URI` 覆盖；client secret 未写入仓库或客户端。
   - Android 添加 INTERNET、仅 localhost 允许明文；iOS 添加本地网络 ATS 例外与 Keychain entitlements（flutter_secure_storage）。
-  - Android launcher 名称 `EVE军团`，版本号来自 `0.1.1+2`。
+  - Android launcher 名称 `EVE军团`，版本号来自 `0.3.0+4`。
   - GitHub Actions（run 50789757721，0.1.0 版本）已实际运行通过：Ubuntu 的主机分析/68 个测试/主机 AOT 编译、JDK 21 的 Android release APK 构建与 artifact 上传、macOS 的 iOS 无签名 release 构建全部成功。Android 构建同时把 APK/校验和发布到 `ci-apk` 分支。
   - 部署构建：`tooling/host/build-linux.sh` 改为把主机所需的纯 Dart 包复制到临时 workspace 后独立编译，不要求 Flutter SDK；脚本已在本机无 Flutter 环境下验证并生成的 AOT 主机通过 `/v1/health`。
 - 工具链：Dart SDK 3.14.4 安装于本机并以测试验证。
@@ -76,7 +88,7 @@ FLUTTER_ROOT=/root/tools/flutter /root/tools/dart-sdk/bin/dart run apps/mobile/t
 FLUTTER_ROOT=/root/tools/flutter /root/tools/dart-sdk/bin/dart run apps/mobile/tool/eve_public_smoke.dart
 ```
 
-当前 71 个测试通过（eve_core 30 + eve_host 24 + eve_client 10 + app 纯 Dart 7）；Flutter 客户端与所有 Dart 包 `dart analyze` 无问题；本地主机 isolate 冒烟、AOT 主机临时数据库实际启动（`/v1/health` 200、优雅退出、schema v9）与 SSH 密钥生成/OpenSSH 往返检查通过；本机 sshd 上的 SSH 隧道冒烟也通过（该冒烟需要临时启动 sshd，不随 `dart test` 自动运行）；Fuzzwork 真实价格源冒烟也通过；真实 EVE 授权端点、公共 ESI 名称接口与 JWKS 冒烟通过。GitHub Actions 已实际通过主机、Android release APK 和 iOS 无签名 release 构建；本机仍无法直接执行 Flutter。
+当前 76 个测试通过（eve_core 30 + eve_host 29 + eve_client 10 + app 纯 Dart 7）；Flutter 客户端与所有 Dart 包 `dart analyze` 无问题；本地主机 isolate 冒烟、AOT 主机临时数据库实际启动（`/v1/health` 200、优雅退出、schema v9）与 SSH 密钥生成/OpenSSH 往返检查通过；本机 sshd 上的 SSH 隧道冒烟也通过（该冒烟需要临时启动 sshd，不随 `dart test` 自动运行）；Fuzzwork 真实价格源冒烟也通过；真实 EVE 授权端点、公共 ESI 名称接口与 JWKS 冒烟通过。GitHub Actions 已实际通过主机、Android release APK 和 iOS 无签名 release 构建；本机仍无法直接执行 Flutter。
 
 ## 尚未完成（下一阶段）
 

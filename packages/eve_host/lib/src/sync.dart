@@ -5,6 +5,7 @@ import 'package:eve_core/eve_core.dart';
 
 import 'authorizations.dart';
 import 'database.dart';
+import 'localized_catalog.dart';
 import 'errors.dart';
 import 'util.dart';
 
@@ -1925,8 +1926,9 @@ class SyncService {
   /// so every sync does not keep asking for the same ids. Enrichment failures
   /// never invalidate an already committed snapshot.
   Future<void> _enrichEntityNames(String workspaceId) async {
+    final typeIds = _typeNameIds(workspaceId);
     try {
-      await _resolveMissingNames(_baseNameIds(workspaceId));
+      await _resolveMissingNames(_baseNameIds(workspaceId), typeIds: typeIds);
     } on Object {
       // Names are an enrichment. Keep the asset snapshot valid even if the
       // cache table or the public names endpoint is temporarily unavailable.
@@ -1953,10 +1955,46 @@ class SyncService {
         final typeId = row['type_id'];
         if (typeId is int) extra.add(typeId);
       }
-      await _resolveMissingNames(extra);
+      await _resolveMissingNames(
+        extra,
+        typeIds: {
+          ...typeIds,
+          for (final row in rows)
+            if (row['type_id'] is int) row['type_id'] as int,
+        },
+      );
     } on Object {
       // System/station type names are optional UI labels.
     }
+  }
+
+  /// Ids that are known inventory type ids in this workspace. Localized type
+  /// names may only be used for these ids; character/station ids must always
+  /// be resolved through ESI even if their numeric value collides with a type.
+  Set<int> _typeNameIds(String workspaceId) {
+    final ids = <int>{};
+    for (final table in const ['assets', 'structures', 'wallet_transactions']) {
+      for (final row in database.db.select(
+        'SELECT DISTINCT type_id FROM $table WHERE workspace_id = ?',
+        [workspaceId],
+      )) {
+        final id = row['type_id'];
+        if (id is int) ids.add(id);
+      }
+    }
+    for (final row in database.db.select(
+      '''
+      SELECT DISTINCT us.type_id AS type_id
+      FROM assets a
+      JOIN universe_stations us ON us.station_id = a.location_id
+      WHERE a.workspace_id = ?
+      ''',
+      [workspaceId],
+    )) {
+      final id = row['type_id'];
+      if (id is int) ids.add(id);
+    }
+    return ids;
   }
 
   Set<int> _baseNameIds(String workspaceId) {
@@ -1989,7 +2027,10 @@ class SyncService {
     return needed;
   }
 
-  Future<void> _resolveMissingNames(Set<int> needed) async {
+  Future<void> _resolveMissingNames(
+    Set<int> needed, {
+    Set<int> typeIds = const <int>{},
+  }) async {
     if (needed.isEmpty) return;
     final cached = {
       for (final row in database.db.select('SELECT id FROM universe_names'))
@@ -2012,10 +2053,21 @@ class SyncService {
       for (final id in missing)
         if (id <= 0 || id > maxNameId) id,
     ];
-    final resolved = resolvable.isEmpty
+    // Inventory type names are bundled in the app/host catalog, so resolve
+    // them locally without depending on the public names endpoint.
+    final localNames = typeIds.isEmpty
+        ? const <int, String>{}
+        : LocalizedCatalog.instance.englishNames(
+            resolvable.where(typeIds.contains),
+          );
+    final remaining = [
+      for (final id in resolvable)
+        if (!localNames.containsKey(id)) id,
+    ];
+    final resolved = remaining.isEmpty
         ? <int, _NameEntry>{}
-        : await _loadNameEntries(resolvable);
-    if (resolved == null) return;
+        : await _loadNameEntries(remaining);
+    if (resolved == null && localNames.isEmpty && outOfRange.isEmpty) return;
     final nowMs = epochMillis(_now().toUtc());
     database.db.execute('BEGIN IMMEDIATE');
     try {
@@ -2023,9 +2075,14 @@ class SyncService {
         'INSERT OR REPLACE INTO universe_names (id, name, category, resolved_at) VALUES (?, ?, ?, ?)',
       );
       try {
-        for (final id in resolvable) {
-          final entry = resolved[id];
-          insert.execute([id, entry?.name, entry?.category, nowMs]);
+        for (final entry in localNames.entries) {
+          insert.execute([entry.key, entry.value, 'type', nowMs]);
+        }
+        if (resolved != null) {
+          for (final id in remaining) {
+            final entry = resolved[id];
+            insert.execute([id, entry?.name, entry?.category, nowMs]);
+          }
         }
         for (final id in outOfRange) {
           insert.execute([id, null, null, nowMs]);

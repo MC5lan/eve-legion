@@ -14,6 +14,8 @@ import '../widgets/ios_widgets.dart';
 import '../widgets/module_locked.dart';
 import '../widgets/space_backdrop.dart';
 
+/// Wallet overview: total balance, entries to journal/transactions and a
+/// compact grid of every wallet division, all on one screen without scrolling.
 class FinanceTab extends ConsumerWidget {
   const FinanceTab({super.key});
 
@@ -37,29 +39,22 @@ class FinanceTab extends ConsumerWidget {
     };
 
     return SpaceBackdrop(
-      child: RefreshIndicator(
-        color: AppColors.accent,
-        backgroundColor: Colors.white,
-        onRefresh: () async {
-          ref.invalidate(walletsProvider);
-          ref.invalidate(divisionsProvider);
-          try {
-            await ref.read(walletsProvider.future);
-          } on Object {
-            // Error state is rendered below.
-          }
-        },
-        child: ListView(
-          physics: const BouncingScrollPhysics(
-            parent: AlwaysScrollableScrollPhysics(),
-          ),
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 112),
+      child: FixedTabBody(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Reveal(
               index: 0,
-              child: Text(
-                tr('军团钱包'),
-                style: Theme.of(context).textTheme.headlineLarge,
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      tr('军团钱包'),
+                      style: Theme.of(context).textTheme.headlineLarge,
+                    ),
+                  ),
+                ],
               ),
             ),
             const SizedBox(height: 1),
@@ -69,48 +64,45 @@ class FinanceTab extends ConsumerWidget {
                 tr(
                   '余额、最近 30 天流水与市场交易来自 EVE 军团钱包分栏，只有拥有 Accountant / Junior Accountant 游戏角色的成员可见。',
                 ),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
                   color: AppColors.textMuted,
-                  fontSize: 13,
-                  height: 1.4,
+                  fontSize: 12.5,
+                  height: 1.35,
                 ),
               ),
             ),
-            const SizedBox(height: 12),
-            Reveal(
-              index: 2,
-              child: Row(
+            const SizedBox(height: 10),
+            walletsAsync.when(
+              loading: () => const Column(
                 children: [
-                  Expanded(
-                    child: _ActionTile(
-                      icon: Icons.receipt_long_outlined,
-                      color: AppColors.accent,
-                      title: tr('钱包流水'),
-                      onTap: () => Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (_) => const WalletLedgerScreen(),
-                        ),
-                      ),
-                    ),
+                  SkeletonBox(height: 104, radius: 24),
+                  SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Expanded(child: SkeletonBox(height: 48, radius: 16)),
+                      SizedBox(width: 10),
+                      Expanded(child: SkeletonBox(height: 48, radius: 16)),
+                    ],
                   ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: _ActionTile(
-                      icon: Icons.sell_outlined,
-                      color: AppColors.secondary,
-                      title: tr('市场交易'),
-                      onTap: () => Navigator.of(context).push(
-                        MaterialPageRoute<void>(
-                          builder: (_) => const WalletTransactionsScreen(),
-                        ),
-                      ),
-                    ),
-                  ),
+                  SizedBox(height: 10),
+                  SkeletonBox(height: 190, radius: 20),
                 ],
               ),
-            ),
-            const SizedBox(height: 12),
-            walletsAsync.when(
+              error: (error, stack) => GlassPanel(
+                child: EmptyState(
+                  icon: Icons.error_outline_rounded,
+                  title: tr('钱包数据读取失败'),
+                  message: error is HostApiException
+                      ? error.message
+                      : tr('主机暂时没有响应。'),
+                  action: TextButton(
+                    onPressed: () => ref.invalidate(walletsProvider),
+                    child: Text(tr('重试')),
+                  ),
+                ),
+              ),
               data: (wallets) {
                 if (wallets.isEmpty) {
                   return GlassPanel(
@@ -128,110 +120,82 @@ class FinanceTab extends ConsumerWidget {
                     .map((wallet) => wallet.syncedAt)
                     .reduce((a, b) => a.isAfter(b) ? a : b);
                 return Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  mainAxisSize: MainAxisSize.min,
                   children: [
                     Reveal(
-                      index: 3,
+                      index: 2,
                       child: _WalletHero(total: total, latest: latest),
                     ),
-                    const SizedBox(height: 14),
+                    const SizedBox(height: 10),
                     Reveal(
-                      index: 4,
-                      child: SectionTitle(
-                        tr('钱包分栏'),
-                        subtitle: trf('{0} 个分栏', [wallets.length]),
+                      index: 3,
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: _ActionTile(
+                              icon: Icons.receipt_long_outlined,
+                              color: AppColors.accent,
+                              title: tr('钱包流水'),
+                              onTap: () => Navigator.of(context).push(
+                                MaterialPageRoute<void>(
+                                  builder: (_) => const WalletLedgerScreen(),
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: _ActionTile(
+                              icon: Icons.sell_outlined,
+                              color: AppColors.secondary,
+                              title: tr('市场交易'),
+                              onTap: () => Navigator.of(context).push(
+                                MaterialPageRoute<void>(
+                                  builder: (_) =>
+                                      const WalletTransactionsScreen(),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: 10),
+                    Reveal(
+                      index: 4,
+                      child: Row(
+                        children: [
+                          Text(
+                            tr('钱包分栏'),
+                            style: const TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: -0.25,
+                            ),
+                          ),
+                          const Spacer(),
+                          Text(
+                            trf('{0} 个分栏', [wallets.length]),
+                            style: const TextStyle(
+                              color: AppColors.textMuted,
+                              fontSize: 12,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 7),
                     Reveal(
                       index: 5,
-                      child: GlassPanel(
-                        padding: const EdgeInsets.fromLTRB(14, 2, 14, 2),
-                        child: Column(
-                          children: [
-                            for (var i = 0; i < wallets.length; i++) ...[
-                              if (i > 0) const Divider(height: 1),
-                              _WalletRow(
-                                wallet: wallets[i],
-                                name: walletNames[wallets[i].division],
-                                total: total,
-                              ),
-                            ],
-                          ],
-                        ),
+                      child: _DivisionsGrid(
+                        wallets: wallets,
+                        names: walletNames,
+                        total: total,
                       ),
                     ),
                   ],
                 );
               },
-              loading: () => const Column(
-                children: [
-                  SkeletonBox(width: double.infinity, height: 136, radius: 28),
-                  SizedBox(height: 14),
-                  ListSkeleton(rows: 4, rowHeight: 64),
-                ],
-              ),
-              error: (error, stack) => GlassPanel(
-                child: EmptyState(
-                  icon: Icons.error_outline_rounded,
-                  title: tr('钱包数据读取失败'),
-                  message: error is HostApiException
-                      ? error.message
-                      : tr('主机暂时没有响应。'),
-                  action: TextButton(
-                    onPressed: () => ref.invalidate(walletsProvider),
-                    child: Text(tr('重试')),
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _ActionTile extends StatelessWidget {
-  const _ActionTile({
-    required this.icon,
-    required this.color,
-    required this.title,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final Color color;
-  final String title;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return PressableScale(
-      onTap: onTap,
-      child: GlassPanel(
-        padding: const EdgeInsets.fromLTRB(12, 11, 10, 11),
-        radius: 18,
-        child: Row(
-          children: [
-            IconTile(icon: icon, color: color, size: 34, radius: 11),
-            const SizedBox(width: 9),
-            Expanded(
-              child: Text(
-                title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontSize: 14.5,
-                  fontWeight: FontWeight.w600,
-                  letterSpacing: -0.15,
-                ),
-              ),
-            ),
-            const Icon(
-              Icons.chevron_right_rounded,
-              size: 18,
-              color: AppColors.textFaint,
             ),
           ],
         ),
@@ -256,23 +220,23 @@ class _WalletHero extends StatelessWidget {
           end: Alignment.bottomRight,
           colors: [Color(0xFF1C1C1E), Color(0xFF0A0A0B)],
         ),
-        borderRadius: BorderRadius.circular(28),
+        borderRadius: BorderRadius.circular(24),
         boxShadow: const [
           BoxShadow(
-            color: Color(0x26000000),
-            blurRadius: 28,
-            offset: Offset(0, 12),
+            color: Color(0x22000000),
+            blurRadius: 22,
+            offset: Offset(0, 8),
           ),
         ],
       ),
       child: Stack(
         children: [
           Positioned(
-            right: -36,
-            top: -56,
+            right: -34,
+            top: -54,
             child: Container(
-              width: 170,
-              height: 170,
+              width: 150,
+              height: 150,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 color: Colors.white.withValues(alpha: 0.05),
@@ -280,11 +244,11 @@ class _WalletHero extends StatelessWidget {
             ),
           ),
           Positioned(
-            right: 50,
+            right: 46,
             bottom: -86,
             child: Container(
-              width: 140,
-              height: 140,
+              width: 130,
+              height: 130,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 color: AppColors.amber.withValues(alpha: 0.16),
@@ -292,54 +256,54 @@ class _WalletHero extends StatelessWidget {
             ),
           ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
+            padding: const EdgeInsets.fromLTRB(17, 14, 17, 13),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(
                   children: [
                     Container(
-                      width: 28,
-                      height: 28,
+                      width: 25,
+                      height: 25,
                       decoration: BoxDecoration(
                         color: Colors.white.withValues(alpha: 0.12),
-                        borderRadius: BorderRadius.circular(9),
+                        borderRadius: BorderRadius.circular(8),
                       ),
                       child: const Icon(
                         Icons.account_balance_wallet_rounded,
                         color: Colors.white,
-                        size: 16,
+                        size: 15,
                       ),
                     ),
-                    const SizedBox(width: 8),
+                    const SizedBox(width: 7),
                     Text(
                       tr('军团钱包余额合计'),
                       style: const TextStyle(
                         color: Color(0xFFD1D1D6),
-                        fontSize: 13.5,
+                        fontSize: 12.5,
                         fontWeight: FontWeight.w500,
                       ),
                     ),
                   ],
                 ),
-                const SizedBox(height: 10),
+                const SizedBox(height: 6),
                 AnimatedNumber(
                   value: total,
                   format: (value) => formatIsk(value.toString()),
                   style: const TextStyle(
                     color: Colors.white,
-                    fontSize: 34,
+                    fontSize: 31,
                     fontWeight: FontWeight.w700,
-                    letterSpacing: -0.9,
-                    height: 1.12,
+                    letterSpacing: -0.8,
+                    height: 1.1,
                   ),
                 ),
-                const SizedBox(height: 9),
+                const SizedBox(height: 5),
                 Text(
                   trf('最近同步 {0}', [formatRelative(latest)]),
                   style: const TextStyle(
                     color: Color(0xFFA1A1A6),
-                    fontSize: 12,
+                    fontSize: 11.5,
                   ),
                 ),
               ],
@@ -351,97 +315,185 @@ class _WalletHero extends StatelessWidget {
   }
 }
 
-class _WalletRow extends StatelessWidget {
-  const _WalletRow({required this.wallet, required this.total, this.name});
+class _ActionTile extends StatelessWidget {
+  const _ActionTile({
+    required this.icon,
+    required this.color,
+    required this.title,
+    required this.onTap,
+  });
 
-  final HostWallet wallet;
-  final double total;
-  final String? name;
+  final IconData icon;
+  final Color color;
+  final String title;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final balance = double.tryParse(wallet.balance) ?? 0;
-    final share = total.abs() <= 0 ? 0.0 : (balance / total).clamp(0.0, 1.0);
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 11),
-      child: Row(
-        children: [
-          Container(
-            width: 34,
-            height: 34,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: AppColors.amber.withValues(alpha: 0.11),
-              shape: BoxShape.circle,
+    return PressableScale(
+      onTap: onTap,
+      child: GlassPanel(
+        padding: const EdgeInsets.fromLTRB(11, 8, 7, 8),
+        radius: 16,
+        child: Row(
+          children: [
+            IconTile(icon: icon, color: color, size: 30, radius: 9),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                  letterSpacing: -0.15,
+                ),
+              ),
             ),
-            child: Text(
-              '${wallet.division}',
-              style: const TextStyle(
-                color: AppColors.amber,
-                fontWeight: FontWeight.w700,
-                fontSize: 13,
+            const Icon(
+              Icons.chevron_right_rounded,
+              size: 18,
+              color: AppColors.textFaint,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _DivisionsGrid extends StatelessWidget {
+  const _DivisionsGrid({
+    required this.wallets,
+    required this.names,
+    required this.total,
+  });
+
+  final List<HostWallet> wallets;
+  final Map<int, String> names;
+  final double total;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        const gap = 8.0;
+        final itemWidth = (constraints.maxWidth - gap) / 2;
+        return Wrap(
+          spacing: gap,
+          runSpacing: gap,
+          children: [
+            for (final wallet in wallets)
+              SizedBox(
+                width: itemWidth,
+                height: 46,
+                child: _DivisionTile(
+                  wallet: wallet,
+                  name: names[wallet.division],
+                  total: total,
+                ),
+              ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _DivisionTile extends StatelessWidget {
+  const _DivisionTile({
+    required this.wallet,
+    required this.name,
+    required this.total,
+  });
+
+  final HostWallet wallet;
+  final String? name;
+  final double total;
+
+  @override
+  Widget build(BuildContext context) {
+    final share = total.abs() <= 0
+        ? 0.0
+        : ((double.tryParse(wallet.balance) ?? 0) / total).clamp(0.0, 1.0);
+    return GlassPanel(
+      padding: const EdgeInsets.fromLTRB(9, 0, 8, 0),
+      radius: 14,
+      child: Stack(
+        children: [
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            child: TweenAnimationBuilder<double>(
+              tween: Tween(begin: 0, end: share.toDouble()),
+              duration: const Duration(milliseconds: 850),
+              curve: Curves.easeOutCubic,
+              builder: (context, value, _) => FractionallySizedBox(
+                alignment: Alignment.centerLeft,
+                widthFactor: value,
+                child: Container(
+                  height: 2.5,
+                  decoration: BoxDecoration(
+                    color: AppColors.amber.withValues(alpha: 0.5),
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
               ),
             ),
           ),
-          const SizedBox(width: 11),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  name ?? trf('钱包分栏 {0}', [wallet.division]),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+          Row(
+            children: [
+              Container(
+                width: 22,
+                height: 22,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: AppColors.amber.withValues(alpha: 0.12),
+                  shape: BoxShape.circle,
+                ),
+                child: Text(
+                  '${wallet.division}',
                   style: const TextStyle(
-                    fontWeight: FontWeight.w600,
-                    fontSize: 14.5,
-                    letterSpacing: -0.15,
+                    color: AppColors.amber,
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
-                const SizedBox(height: 3),
-                Row(
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Expanded(
-                      child: Text(
-                        trf('同步于 {0}', [formatRelative(wallet.syncedAt)]),
-                        style: const TextStyle(
-                          color: AppColors.textFaint,
-                          fontSize: 11.5,
-                        ),
+                    Text(
+                      name ?? trf('钱包分栏 {0}', [wallet.division]),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: AppColors.textMuted,
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w500,
                       ),
                     ),
-                    const SizedBox(width: 8),
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(3),
-                      child: TweenAnimationBuilder<double>(
-                        tween: Tween(begin: 0, end: share.toDouble()),
-                        duration: const Duration(milliseconds: 800),
-                        curve: Curves.easeOutCubic,
-                        builder: (context, animated, _) => SizedBox(
-                          width: 64,
-                          child: LinearProgressIndicator(
-                            value: animated,
-                            minHeight: 4,
-                            backgroundColor: AppColors.surfaceHigh,
-                            color: AppColors.amber,
-                          ),
-                        ),
+                    const SizedBox(height: 1),
+                    Text(
+                      formatIsk(wallet.balance),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: -0.2,
+                        fontFeatures: [FontFeature.tabularFigures()],
                       ),
                     ),
                   ],
                 ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 10),
-          Text(
-            formatIsk(wallet.balance),
-            style: const TextStyle(
-              fontSize: 14,
-              fontWeight: FontWeight.w700,
-              letterSpacing: -0.2,
-              fontFeatures: [FontFeature.tabularFigures()],
-            ),
+              ),
+            ],
           ),
         ],
       ),

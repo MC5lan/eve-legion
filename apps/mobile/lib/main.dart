@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'app.dart';
+import 'core/eve_catalog.dart';
 import 'core/theme/app_theme.dart';
 import 'data/app_services.dart';
 import 'state/session_controller.dart';
@@ -22,6 +23,12 @@ Future<void> main() async {
     ),
   );
   await loadSavedLanguage();
+  try {
+    await EveCatalog.instance.load();
+  } on Object {
+    // The app can still use online names/images if the bundled catalog is
+    // unavailable; the screens fall back to host names.
+  }
   try {
     final services = await AppServices.bootstrap();
     runApp(
