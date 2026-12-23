@@ -1,0 +1,79 @@
+name: pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    env:
+      WEB_API_BASE: ${{ vars.WEB_API_BASE }}
+      WEB_EVE_CLIENT_ID: ${{ vars.WEB_EVE_CLIENT_ID }}
+      WEB_EVE_REDIRECT_URI: ${{ vars.WEB_EVE_REDIRECT_URI }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.3'
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - name: Build Flutter Web for GitHub Pages
+        id: web_build
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          cd apps/mobile
+          flutter build web --release --base-href /eve-legion/ --no-web-resources-cdn --pwa-strategy=none 2>&1 | tee /var/tmp/pages-build.log
+      - name: Publish Pages build failure log
+        if: steps.web_build.outcome == 'failure'
+        run: |
+          set -e
+          test -f /var/tmp/pages-build.log || echo "pages build log was not captured" > /var/tmp/pages-build.log
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          mkdir -p .ci-diagnostics
+          cp /var/tmp/pages-build.log .ci-diagnostics/pages-build.log
+          git add -f .ci-diagnostics/pages-build.log
+          git commit -m "ci: pages build failure log"
+          git push --force origin HEAD:refs/heads/ci-diag-pages
+      - name: Fail Pages build
+        if: steps.web_build.outcome == 'failure'
+        run: exit 1
+      - name: Write runtime config.json
+        run: |
+          API_BASE="${WEB_API_BASE:-https://124.220.41.40}"
+          CLIENT_ID="${WEB_EVE_CLIENT_ID:-5fd889c5a114f5f9d1fe7fa9ff563c0}"
+          REDIRECT_URI="${WEB_EVE_REDIRECT_URI:-https://mc5lan.github.io/eve-legion/}"
+          python3 - "$API_BASE" "$CLIENT_ID" "$REDIRECT_URI" apps/mobile/build/web/config.json <<'PY'
+          import json, sys
+          api_base, client_id, redirect_uri, path = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4]
+          with open(path, 'w', encoding='utf-8') as f:
+              json.dump({'apiBaseUrl': api_base, 'eveClientId': client_id, 'eveRedirectUri': redirect_uri}, f)
+          PY
+          cat apps/mobile/build/web/config.json
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+        with:
+          enablement: true
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: apps/mobile/build/web
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

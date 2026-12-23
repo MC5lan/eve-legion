@@ -134,28 +134,6 @@ jobs:
           echo "FLUTTER_ROOT=$(dirname "$(dirname "$(command -v flutter)")")" >> "$GITHUB_ENV"
           echo "FLUTTER_DART=$(dirname "$(command -v flutter)")/cache/dart-sdk/bin/dart" >> "$GITHUB_ENV"
       - run: flutter pub get
-      - name: Build Flutter Web
-        id: web_build
-        continue-on-error: true
-        run: |
-          set -o pipefail
-          cd apps/mobile
-          flutter build web --release --no-web-resources-cdn --pwa-strategy=none 2>&1 | tee /var/tmp/web-build.log
-      - name: Publish Web failure log
-        if: steps.web_build.outcome == 'failure'
-        run: |
-          set -e
-          test -f /var/tmp/web-build.log || echo "web build log was not captured" > /var/tmp/web-build.log
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          mkdir -p .ci-diagnostics
-          cp /var/tmp/web-build.log .ci-diagnostics/web-build.log
-          git add -f .ci-diagnostics/web-build.log
-          git commit -m "ci: web build failure log"
-          git push --force origin HEAD:refs/heads/ci-diag-web
-      - name: Fail Web build
-        if: steps.web_build.outcome == 'failure'
-        run: exit 1
       - name: Build host executable and server bundle
         id: server_build
         continue-on-error: true

@@ -9,6 +9,7 @@ import 'package:web/web.dart' as web;
 
 import '../core/config/app_config.dart';
 import '../core/storage/secret_store.dart';
+import '../core/web_base.dart';
 import '../l10n/l10n.dart';
 import 'eve_auth_service.dart';
 import 'remote_host_profile.dart';
@@ -21,18 +22,31 @@ class HostSwitchResult {
 }
 
 class _WebConfigFile {
-  const _WebConfigFile({required this.clientId, required this.redirectUri});
+  const _WebConfigFile({
+    required this.clientId,
+    required this.redirectUri,
+    required this.apiBaseUrl,
+  });
 
   final String clientId;
   final String redirectUri;
+  final String apiBaseUrl;
+}
+
+Uri _defaultWebRedirect() {
+  final base = Uri.base.resolve(webBaseHref()).toString();
+  return Uri.parse(base);
 }
 
 Future<_WebConfigFile?> _readWebConfig() async {
   try {
     final response = await http
         .get(
-          Uri.parse(
-            '${Uri.base.origin}/config.json?ts=${DateTime.now().millisecondsSinceEpoch}',
+          webAssetUri('config.json').replace(
+            queryParameters: {
+              ...webAssetUri('config.json').queryParameters,
+              'ts': '${DateTime.now().millisecondsSinceEpoch}',
+            },
           ),
           headers: const {'cache-control': 'no-cache'},
         )
@@ -42,12 +56,14 @@ Future<_WebConfigFile?> _readWebConfig() async {
     if (data is! Map<String, dynamic>) return null;
     final clientId = (data['eveClientId'] as String?)?.trim() ?? '';
     final redirectUri = (data['eveRedirectUri'] as String?)?.trim() ?? '';
+    final apiBaseUrl = (data['apiBaseUrl'] as String?)?.trim() ?? '';
     if (clientId.isEmpty) return null;
     return _WebConfigFile(
       clientId: clientId,
       redirectUri: redirectUri.isEmpty
-          ? '${Uri.base.origin}/auth/callback'
+          ? _defaultWebRedirect().toString()
           : redirectUri,
+      apiBaseUrl: apiBaseUrl.isEmpty ? Uri.base.origin : apiBaseUrl,
     );
   } on Object {
     return null;
@@ -137,7 +153,7 @@ class AppServices {
   String get activeHostId => 'web';
   String get activeHostLabel => tr('在线服务器');
   String get hostModeLabel => tr('在线服务器');
-  String get footerHostLabel => Uri.base.origin;
+  String get footerHostLabel => host.baseUri.origin;
 
   static Future<AppServices> bootstrap({AppConfig? configOverride}) async {
     final storage = SecretStore();
@@ -148,7 +164,11 @@ class AppServices {
     final redirectUri =
         configOverride?.eveRedirectUri ??
         webConfig?.redirectUri ??
-        '${Uri.base.origin}/auth/callback';
+        _defaultWebRedirect().toString();
+    final apiBaseUrl = (webConfig?.apiBaseUrl ?? '').trim().isEmpty
+        ? Uri.base.origin
+        : webConfig!.apiBaseUrl.trim();
+    final apiBase = Uri.tryParse(apiBaseUrl);
     final config = AppConfig(
       eveClientId: clientId,
       eveRedirectUri: redirectUri,
@@ -171,7 +191,9 @@ class AppServices {
       }
     }
     final host = HostApiClient(
-      baseUri: Uri.parse(Uri.base.origin),
+      baseUri: apiBase != null && apiBase.hasScheme && apiBase.host.isNotEmpty
+          ? apiBase
+          : Uri.parse(Uri.base.origin),
       session: restored,
     );
     host.onSessionChanged = (session) {
@@ -184,7 +206,6 @@ class AppServices {
 
     final uri = Uri.base;
     final isCallback =
-        uri.path.endsWith('/auth/callback') ||
         uri.queryParameters.containsKey('code') ||
         uri.queryParameters.containsKey('error');
     if (isCallback) {
@@ -197,7 +218,7 @@ class AppServices {
       initialProfile = result.profile;
       initialWorkspace = result.workspace;
       try {
-        web.window.history.replaceState(null, '', '/');
+        web.window.history.replaceState(null, '', webBaseHref());
       } on Object {
         // Leave the URL alone if history rewriting is unavailable.
       }

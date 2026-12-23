@@ -10,7 +10,7 @@ class AppConfig {
     ),
   });
 
-  static const appVersion = '0.4.0';
+  static const appVersion = '0.4.1';
 
   /// The public client id of the EVE Legion native EVE application is the
   /// default so local builds work out of the box. It can be overridden at build

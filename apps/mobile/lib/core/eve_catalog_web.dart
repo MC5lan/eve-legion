@@ -8,6 +8,7 @@ import 'package:flutter/services.dart' show rootBundle;
 import 'package:http/http.dart' as http;
 
 import '../l10n/l10n.dart';
+import 'web_base.dart';
 
 /// One bundled item type from the EVE Static Data Export.
 class EveTypeInfo {
@@ -180,7 +181,7 @@ class EveCatalog {
       if (full != null) {
         return _sliceAndCache(id, entry, full);
       }
-      final uri = Uri.parse('${Uri.base.origin}/$thumbsAsset');
+      final uri = webAssetUri('assets/$thumbsAsset');
       final response = await http
           .get(
             uri,

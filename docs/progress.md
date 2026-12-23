@@ -10,6 +10,14 @@
 - 一屏布局：五个主 Tab 用 `FixedTabBody`（可自适应缩放但不滚动）改为固定一屏概览；原长列表改为二级分页窗口：`MembersListScreen`、`MemberEventsScreen`、`AssetSystemsScreen`、`AssetSystemScreen`、`AssetLocationScreen`、`AssetSearchScreen`、`AssetEventsScreen`、`DataSourcesScreen`；共享 `SecondaryHeader`、`PagerBar`、`PagedSwitcher`。资产/交易的二级列表与位置页只保留必要滚动列表或分页，主界面无需上下滑动即可看到全貌。
 - 新增主机测试：`localized_catalog_test.dart`（2）与 `localized_search_test.dart`（2），覆盖中英文名称、分组/类别匹配与资产/交易中文 SQL 搜索；全仓 76 个测试通过（eve_core 30 + eve_host 29 + eve_client 10 + App 7）。
 
+## 0.4.1 架构调整：GitHub Pages 前端 + 服务器后端
+
+- 按用户要求改为前后端分离：`pages.yml` 构建 Flutter Web（`--base-href /eve-legion/`）→ 写入运行期 `config.json`（`apiBaseUrl`、`eveClientId`、`eveRedirectUri`）→ 上传/部署 GitHub Pages；前端地址走 GitHub（`https://<owner>.github.io/<repo>/`），后端 API 走自己的服务器 HTTPS IP。
+- `app_services_web.dart` 读取 `config.apiBaseUrl` 作为 `HostApiClient.baseUri`；`web_base.dart` 从 `<base href>` 解析 `config.json`、`thumbs.bin` 资源地址与回调后 `history.replaceState` 路径，支持 Pages 子路径。
+- 服务器部署包精简：`build-bundle.sh` 不再打包 Web；`deploy.sh` 不再安装静态文件；Nginx 模板只代理 `/v1/`，处理 OPTIONS 预检并返回 `Access-Control-Allow-Origin: https://mc5lan.github.io` 等 CORS 头，`/` 302 到 Pages；保留 Let's Encrypt IP 证书与每日续期。
+- CI `server-bundle` 去掉 Web 构建，只编译主机并打后端包；新增 `pages` workflow（Pages 构建失败日志推 `ci-diag-pages`）。
+- 版本 `0.4.1+6`；部署包 `eve-legion-server-0.4.1.tar.gz`。
+
 ## 0.4.0 更新（Web 端与服务器部署包）
 
 - 平台分层：`app_services.dart`、`eve_catalog.dart`、`eve_image.dart`、`secret_store.dart` 改为 `dart.library.js_interop` 条件导入；IO 版保留原有 SQLite 本机主机/SSH 远程主机，Web 版 `AppServices` 以同源 `HostApiClient` + 浏览器 PKCE + localStorage/SecretStore 实现登录、数据授权、工作区恢复与退出。`language_controller` 改用跨平台 SecretStore。SSH 异常抽到 `ssh_errors.dart`；主机管理页面在 Web 用安全占位页替换。

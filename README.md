@@ -6,7 +6,15 @@ EVE Online 军团管理系统的第一版实现仓库：https://github.com/MC5la
 
 核心方向：**本地优先 + 可选 SSH 远程共享主机**。同一个 Dart 主机内核既可以在手机 App 内运行，也可以作为独立服务运行在可 SSH 登录的主机上；Flutter App 通过本机回环或 SSH 本地端口转发访问它。
 
-当前状态（0.4.0+5）：核心 Dart 包、主机认证/工作区/同步 API 和本地嵌入模式已实现；Flutter 客户端已有登录、工作区、成员、钱包（含分栏名称、最近 30 天流水与市场交易）、系统告警、资产（名称/位置/星系/Jita 估值）、建筑与燃料预警及权限界面，支持真实 EVE 登录、主机同步和远程 SSH 主机。手机端已安装使用并同步真实军团数据。
+当前状态（0.4.1+6）：核心 Dart 包、主机认证/工作区/同步 API 和本地嵌入模式已实现；Flutter 客户端已有登录、工作区、成员、钱包（含分栏名称、最近 30 天流水与市场交易）、系统告警、资产（名称/位置/星系/Jita 估值）、建筑与燃料预警及权限界面，支持真实 EVE 登录、主机同步和远程 SSH 主机。手机端已安装使用并同步真实军团数据。
+
+0.4.1 部署架构（前端 GitHub Pages + 后端自己的服务器）：
+
+- 前端 Flutter Web 由 `.github/workflows/pages.yml` 构建并部署到 GitHub Pages（`https://<owner>.github.io/<repo>/`），地址走 GitHub 而不是服务器 IP；构建时按仓库路径 `--base-href /eve-legion/`，并生成运行期 `config.json`（`apiBaseUrl`、`eveClientId`、`eveRedirectUri`）。
+- 后端仍部署在自己的服务器：`eve-legion-server-<版本>.tar.gz` 只包含主机二进制、HTTPS 网关（Nginx 仅代理 `/v1/` 并允许 GitHub Pages 源 CORS）、acme.sh 与 `deploy.sh`，不再包含 Web 静态文件。服务器 `https://<公网IP>/` 会 302 到 Pages 前端；浏览器通过 HTTPS 直接调用服务器 `/v1/`。
+- EVE 开发者应用的 Callback URL 需改为 Pages 地址（如 `https://mc5lan.github.io/eve-legion/`），而不是服务器 IP；其余 PKCE 流程不变。GitHub 仓库需启用 Pages（Source: GitHub Actions）。
+- Web 代码支持子路径部署：`config.json`、随包 `thumbs.bin` 与回调后 URL 清理都基于 `<base href>`；API 基址来自 `config.json`。
+- 版本升到 `0.4.1+6`；（测试仍为 76 个）。
 
 0.4.0 更新（Flutter Web 与服务器 SSH 部署包）：
 

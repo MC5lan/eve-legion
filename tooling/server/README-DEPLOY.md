@@ -1,25 +1,43 @@
-# EVE Legion 服务器部署（公网 IP + HTTPS + Web 端）
+# EVE Legion 部署说明（GitHub Pages 前端 + 你自己的服务器后端）
 
-这个包会在你的 Ubuntu/Debian x86_64 服务器上安装：
+## 架构
 
-- **主机内核**：`/opt/eve-legion/eve-legion-host`，只监听 `127.0.0.1:17321`（SQLite 同步、EVE 授权、加密密钥，数据在 `/var/lib/eve-legion`）
-- **Web 端**：`/opt/eve-legion/web/`（同一套 Flutter 白底 iPhone 风格 UI，固定一屏主界面 + 二级分页窗口，随包物品中英文名/描述/缩略图）
-- **Nginx**：`https://<公网IP>/` 提供 Web 与 `/v1/` 反向代理；不暴露 17321
-- **Let's Encrypt IP 证书**：通过随包 `acme.sh` 申请短期 IP 证书（约 160 小时），每天 cron 自动续期（证书到期前约 2 天）
-- **systemd**：`eve-legion-host` 与 `nginx` 开机自启
+```
+浏览器
+  ├─ 前端页面：https://<owner>.github.io/eve-legion/   （GitHub Pages，走 GitHub 的域名/IP）
+  │     └─ 读取同目录 config.json：apiBaseUrl / eveClientId / eveRedirectUri
+  ├─ EVE 登录：login.eveonline.com（浏览器 PKCE，回调到 Pages）
+  └─ API 请求：https://<服务器公网IP>/v1/...（HTTPS，Nginx 反向代理 + CORS）
+                    └─ 服务器 127.0.0.1:17321 主机内核（SQLite 同步）
+```
 
-## 前提条件（先做）
+- 前端是纯静态 Flutter Web，部署在 **GitHub Pages**：仓库推送 `main` 后由 `.github/workflows/pages.yml` 自动构建，`base-href` 是 `/eve-legion/`。不经过你的服务器。
+- 后端仍跑在你的服务器：`deploy.sh` 安装主机、Nginx HTTPS 网关（只代理 `/v1/`）、Let's Encrypt **IP 地址短期证书**（160 小时，cron 每天自动续期）、CORS 允许 `https://<owner>.github.io`。
+- GitHub Pages 页面通过 HTTPS 调用 `https://<服务器IP>/v1/`；主机端口 `17321` 不暴露公网。
+- 服务器根路径 `/` 会 302 到 Pages 前端地址。
 
-1. 服务器是 **Ubuntu 22.04/24.04 或 Debian**，架构 `x86_64`（`uname -m` 应为 `x86_64`）。
-2. 腾讯云轻量 **防火墙/安全组** 放行：
-   - `TCP 22`（SSH 部署）
-   - `TCP 80`（Let's Encrypt IP 证书申请/续期必须）
-   - `TCP 443`（Web 访问）
-3. EVE 开发者应用（`https://developers.eveonline.com/applications`）：
-   - **Callback URL**：`https://<你的公网IP>/auth/callback`
-   - **Client ID**：`<你的EVE_CLIENT_ID>`（本部署使用；可在部署命令里替换）
-   - 客户端秘钥（Client Secret）**不需要**，不要写进服务器或发给任何人。
-   - 启用的 Scopes 至少包含以下 7 个：
+## 你的值（部署前核对）
+
+- 前端：`https://mc5lan.github.io/eve-legion/`
+- 后端：`https://124.220.41.40/`
+- EVE Callback URL：`https://mc5lan.github.io/eve-legion/`（已从服务器 IP 改成这个！）
+- EVE Client ID：`5fd889c5a114f5f9d1fe7fa9ff563c0`（公开值，已写入 Pages 运行期配置和服务器 host.env）
+- 客户端秘钥（Client Secret）**不需要**；不要写进任何地方，建议到 EVE 开发者后台重置一次。
+
+Pages 构建时 `config.json` 的默认值来自 `.github/workflows/pages.yml`：
+`apiBaseUrl=https://124.220.41.40`、`eveClientId` 如上、`eveRedirectUri=https://mc5lan.github.io/eve-legion/`。
+如需改服务器地址/Client ID，可在仓库 **Settings → Secrets and variables → Actions → Variables** 设置 `WEB_API_BASE`、`WEB_EVE_CLIENT_ID`、`WEB_EVE_REDIRECT_URI`，或改 workflow 里的默认值后重新推送。
+
+## 前提条件
+
+1. **GitHub Pages**：仓库 Settings → Pages → Build and deployment → Source 选 **GitHub Actions**（workflow 里也传了 `enablement: true` 尝试自动启用；如果部署仍失败，请手动选一次再重跑 `pages` workflow）。
+2. **腾讯云轻量防火墙/安全组**放行：
+   - `TCP 22` SSH
+   - `TCP 80` Let's Encrypt IP 证书申请/续期
+   - `TCP 443` 后端 API
+3. EVE 开发者后台（`https://developers.eveonline.com/applications`）：
+   - Callback URL 改成 `https://mc5lan.github.io/eve-legion/`（若允许多个回调，保留旧 IP 回调也可以，但 Web 登录只用 Pages 这个）；
+   - 启用以下 Scopes：
      - `esi-characters.read_corporation_roles.v1`
      - `esi-corporations.read_corporation_membership.v1`
      - `esi-corporations.read_titles.v1`
@@ -27,61 +45,65 @@
      - `esi-assets.read_corporation_assets.v1`
      - `esi-wallet.read_corporation_wallets.v1`
      - `esi-corporations.read_structures.v1`
-   - 若你的应用当前回调域名/IP 不是 `<你的公网IP>`，把上面的 IP 换成你的实际公网 IP。
+4. 服务器：Ubuntu 22.04/24.04 或 Debian，`x86_64`。
 
 ## 部署步骤
 
-在本机（能 SSH 登录服务器）上传并执行：
+### 1. 部署前端（GitHub Pages）
+
+把包含 `.github/workflows/pages.yml` 与 `apps/mobile/web/` 的代码推到 `main` 后，GitHub Actions 会自动运行 `pages` workflow。
+成功后打开：`https://mc5lan.github.io/eve-legion/`。
+（第一次运行前最好先在仓库 Settings → Pages 把 Source 设为 GitHub Actions。）
+
+### 2. 部署后端（你的服务器）
+
+1. 从本次 GitHub Actions 的 `ci` workflow 下载 artifact `eve-legion-server`（或在服务器/电脑上用 nightly.link 下载 `eve-legion-server.zip`），解压出 `eve-legion-server-0.4.1.tar.gz`。
+2. 上传到服务器并执行：
 
 ```bash
-scp eve-legion-server-0.4.0.tar.gz root@<你的公网IP>:/tmp/
-ssh root@<你的公网IP>
-```
-
-登录服务器后：
-
-```bash
+scp eve-legion-server-0.4.1.tar.gz root@124.220.41.40:/tmp/
+ssh root@124.220.41.40
 cd /tmp
-tar xzf eve-legion-server-0.4.0.tar.gz
+tar xzf eve-legion-server-0.4.1.tar.gz
 cd eve-legion-server
-EVE_CLIENT_ID=<你的EVE_CLIENT_ID> PUBLIC_IP=<你的公网IP> bash deploy.sh
+EVE_CLIENT_ID=5fd889c5a114f5f9d1fe7fa9ff563c0 PUBLIC_IP=124.220.41.40 bash deploy.sh
 ```
 
-`PUBLIC_IP` 可以不填，脚本会尝试访问 `api.ipify.org` 自动检测；如果自动检测失败，请显式传入。  
-脚本是幂等的；首次安装会生成 `/etc/eve-legion/host.env`（包含 Token 加密密钥），**升级时保留已有密钥和数据库**。
+脚本会保留已有 `/etc/eve-legion/host.env`（含加密密钥）和 `/var/lib/eve-legion` 数据库，可重复执行升级。
 
 ## 验证
 
-部署脚本结束会打印：
-
-- Web：`https://<你的公网IP>/`
-- Callback：`https://<你的公网IP>/auth/callback`
-- 主机服务：`systemctl status eve-legion-host`
-- Nginx：`systemctl status nginx`
-- 查看日志：`journalctl -u eve-legion-host -n 80 --no-pager`
-- 证书：`openssl x509 -in /etc/eve-legion/tls/fullchain.pem -noout -dates -text | grep -E 'Not After|IP Address'`
-
-浏览器打开 `https://<你的公网IP>/`：
-1. 顶部页面/欢迎页会显示在线服务器；点击“使用 EVE 账号登录”会跳到 EVE 官方登录；
-2. 登录后回到 `/auth/callback`，App 会自动完成主机登录并进入指挥舱；如果已加入工作区，直接进入主界面；
-3. 在“我的 → 数据源”中授权一个拥有军团数据权限的 EVE 角色，点击“立即同步”后资产、成员、钱包等开始同步。
+- 前端：浏览器打开 `https://mc5lan.github.io/eve-legion/`，点击 EVE 登录，应跳转 EVE 后回到 Pages 页面并进入主界面。
+- 后端：
+  ```bash
+  curl -fsS http://127.0.0.1:17321/v1/health
+  curl -i -H 'Origin: https://mc5lan.github.io' https://124.220.41.40/v1/health
+  ```
+  第二条响应应包含 `Access-Control-Allow-Origin: https://mc5lan.github.io`。
+- 证书：
+  ```bash
+  openssl x509 -in /etc/eve-legion/tls/fullchain.pem -noout -dates -text | grep -E 'Not After|IP Address'
+  ```
+- 日志：`journalctl -u eve-legion-host -n 80 --no-pager`、`/var/log/eve-legion-cert.log`、`/var/log/eve-legion-acme.log`。
 
 ## 常见问题
 
-- **证书申请失败**：确认公网 80 端口可达、未被其他服务占用、`PUBLIC_IP` 与服务器真实公网 IP 一致。日志：`/var/log/eve-legion-cert.log`。修复后重新运行 `bash deploy.sh`；强制重签：`FORCE_CERT=1 bash deploy.sh`。
-- **IP 证书只有约 160 小时有效期**：`/etc/cron.d/eve-legion-acme` 每天凌晨 3:17 检查续期，到期前约 2 天自动续签并 reload Nginx。服务器公网 IP 变化后必须重新运行 `deploy.sh`（证书绑定旧 IP）。
-- **浏览器显示证书错误**：先确认证书已成功签发（Not After 时间正确、SAN 含 IP）；浏览器仍报错时清除旧缓存或换无痕窗口。
-- **需要改 EVE Client ID 或 IP**：重新执行 `EVE_CLIENT_ID=... PUBLIC_IP=... bash deploy.sh`。注意已有 `host.env` 的 EVE_CLIENT_ID 会保留；如需更换，先编辑 `/etc/eve-legion/host.env` 再运行。
-- **手机 App 仍用 SSH 连接主机**：主机仍监听 `127.0.0.1:17321`，可继续用 `sudo bash /tmp/eve-legion-server/host/add-manager-key.sh '<公钥>'` 添加管理员 SSH 公钥。但手机 App 内置的 EVE client id 与服务器 `EVE_CLIENT_ID` 不一致时，登录 token 会校验失败；需要让 App 与服务器使用同一个 EVE 应用 client id 重新构建 App。
-- **腾讯云控制台防火墙**：网页打不开先查安全组是否放行 TCP 80/443；主机 API 17321 不需要且不应该放行公网。
-- **升级**：解压新包，重复运行上面的 `deploy.sh` 命令即可；会更新主机二进制、Web 与 Nginx 配置，保留 `/etc/eve-legion/host.env` 和 `/var/lib/eve-legion`。
-- **不需要域名**：当前方案直接用公网 IP 的 Let's Encrypt 短期 IP 证书；浏览器和 EVE SSO 回调都使用 `https://<IP>/...`。
+- **Pages 打开 404 / 一直没部署**：检查仓库 Settings → Pages → Source 是否为 GitHub Actions；查看 Actions 里 `pages` workflow 是否成功。Pages 子路径必须是 `/eve-legion/`，与仓库名一致；如果改了仓库名，需同步改 `pages.yml` 的 `--base-href` 与默认回调。
+- **登录报 redirect_uri 不匹配**：EVE 开发者后台 Callback URL 必须与 `config.json` 的 `eveRedirectUri` 完全一致：`https://mc5lan.github.io/eve-legion/`。
+- **网页能打开但接口失败**：
+  - 确认腾讯云防火墙放行 443，且 `curl https://124.220.41.40/v1/health` 有响应；
+  - 确认 Nginx 返回 CORS 头（`Origin: https://mc5lan.github.io`）；
+  - 确认 EVE Client ID 在 Pages `config.json`、`.github/workflows/pages.yml`、服务器 `host.env` 三处一致；
+  - 确认 Pages 是通过 HTTPS 打开（GitHub Pages 默认 HTTPS）。
+- **证书失败**：确认 80 端口公网可达且未被占用（脚本申请前会停掉 nginx；Nginx 最终只监听 443）。日志 `/var/log/eve-legion-cert.log`，修复后重跑 `bash deploy.sh`；强制重签 `FORCE_CERT=1 bash deploy.sh`。
+- **IP 证书只有约 160 小时有效期**：`/etc/cron.d/eve-legion-acme` 每天 03:17 自动续期并 reload Nginx。服务器公网 IP 改变后需重新部署（证书绑定 IP）。
+- **换服务器 IP / 换 GitHub 账号或仓库名**：更新 `.github/workflows/pages.yml` 里的默认 `apiBaseUrl`/`eveRedirectUri`（或 Settings 变量），重新跑 `pages`；同时用新 IP 重跑 `deploy.sh`。
+- **手机 App 仍用 SSH 连接主机**：主机仍监听 `127.0.0.1:17321`，可用 `sudo bash host/add-manager-key.sh '<公钥>'` 添加管理员 SSH 公钥；但手机 App 内置的 EVE client id 必须与服务器 `EVE_CLIENT_ID` 一致，否则 token 校验失败，需用同一个 EVE 应用重新构建 App。
+- **CORS 改为别的 Pages 源**：部署时可传 `PAGES_ORIGIN=https://<owner>.github.io PAGES_URL=https://<owner>.github.io/<repo>/ bash deploy.sh`（注意 EVE 回调、Pages 配置也要同步改）。
 
-## 目录与卸载提示
+## 目录
 
-- 程序：`/opt/eve-legion/`（`eve-legion-host`、`web/`、`acme.sh`）
-- 配置：`/etc/eve-legion/`（`host.env`、`tls/`、`acme/`）
-- 数据：`/var/lib/eve-legion/eve-legion.sqlite3`（删除前请备份；删除后 Token 加密密钥与数据全部丢失）
-- systemd：`eve-legion-host.service`
-- Nginx：`/etc/nginx/sites-available/eve-legion`（及 `sites-enabled/eve-legion`）
-- 自动续期：`/etc/cron.d/eve-legion-acme`
+- 程序：`/opt/eve-legion/eve-legion-host`、`/opt/eve-legion/acme.sh`
+- 配置：`/etc/eve-legion/host.env`、`/etc/eve-legion/tls/`、`/etc/eve-legion/acme/`
+- 数据：`/var/lib/eve-legion/eve-legion.sqlite3`
+- systemd：`eve-legion-host.service`；Nginx：`/etc/nginx/sites-available/eve-legion`；续期：`/etc/cron.d/eve-legion-acme`

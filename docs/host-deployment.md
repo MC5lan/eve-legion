@@ -83,7 +83,10 @@ App 的 SSH 客户端会使用同一模式。主机指纹、API 监听地址和�
 - 公网 HTTPS 入口不是必须的；如果以后改用公网 API，再单独设计 TLS/网关和认证。
 
 
-## 公网 IP + HTTPS Web 模式（0.4.0 服务器部署包）
+## 公网 IP + HTTPS Web 模式（0.4.0 旧方案，0.4.1 已改为前端 Pages）
+
+> 0.4.1 起前端托管在 GitHub Pages，服务器部署包只提供 HTTPS API + CORS，不再托管 Web；EVE 回调地址改为 Pages 地址。以下旧说明仅保留历史参考。
+
 
 如果使用 CI 的 `server-bundle` 产物 `eve-legion-server-<版本>.tar.gz`，可以直接在 Ubuntu/Debian x86_64 服务器上部署 Web 端和主机：
 
