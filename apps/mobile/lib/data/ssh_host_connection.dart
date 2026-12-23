@@ -5,44 +5,10 @@ import 'dart:io';
 import 'package:dartssh2/dartssh2.dart';
 
 import 'remote_host_profile.dart';
+import 'ssh_errors.dart';
+
+export 'ssh_errors.dart';
 import '../l10n/l10n.dart';
-
-class SshHostKeyUnknownException implements Exception {
-  const SshHostKeyUnknownException({
-    required this.keyType,
-    required this.fingerprint,
-  });
-
-  final String keyType;
-  final String fingerprint;
-
-  @override
-  String toString() => 'SshHostKeyUnknownException: $keyType $fingerprint';
-}
-
-class SshHostKeyMismatchException implements Exception {
-  const SshHostKeyMismatchException({
-    required this.keyType,
-    required this.expectedFingerprint,
-    required this.actualFingerprint,
-  });
-
-  final String keyType;
-  final String expectedFingerprint;
-  final String actualFingerprint;
-
-  @override
-  String toString() => 'SshHostKeyMismatchException: $actualFingerprint';
-}
-
-class SshConnectionException implements Exception {
-  const SshConnectionException(this.message);
-
-  final String message;
-
-  @override
-  String toString() => 'SshConnectionException: $message';
-}
 
 /// An SSH connection with a local loopback-only forward to the host API.
 class SshHostConnection {

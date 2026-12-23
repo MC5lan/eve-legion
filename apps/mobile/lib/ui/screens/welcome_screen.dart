@@ -10,7 +10,8 @@ import '../../l10n/language_controller.dart';
 import '../../state/session_controller.dart';
 import '../widgets/ios_widgets.dart';
 import '../widgets/space_backdrop.dart';
-import 'host_manager_screen.dart';
+import 'host_manager_screen_web.dart'
+    if (dart.library.io) 'host_manager_screen.dart';
 
 class WelcomeScreen extends ConsumerWidget {
   const WelcomeScreen({super.key});
@@ -52,9 +53,7 @@ class WelcomeScreen extends ConsumerWidget {
                             const SizedBox(width: 6),
                             Expanded(
                               child: Text(
-                                services.isRemoteActive
-                                    ? tr('SSH 远程主机')
-                                    : tr('本机嵌入主机'),
+                                services.hostModeLabel,
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(
@@ -257,16 +256,7 @@ class WelcomeScreen extends ConsumerWidget {
                         const Spacer(),
                         const SizedBox(height: 18),
                         Text(
-                          services.isRemoteActive
-                              ? trf('远程主机 {0} · SSH {1}@{2}', [
-                                  services.activeHostLabel,
-                                  services.activeRemoteProfile?.username,
-                                  services.activeRemoteProfile?.host,
-                                ])
-                              : trf('本机主机 {0}:{1}', [
-                                  services.localHostInfo.baseUri.host,
-                                  services.localHostInfo.port,
-                                ]),
+                          services.footerHostLabel,
                           textAlign: TextAlign.center,
                           style: const TextStyle(
                             color: AppColors.textFaint,

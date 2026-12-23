@@ -1,6 +1,6 @@
 name: eve_legion_app
 description: EVE Legion mobile command deck.
-version: 0.3.0+4
+version: 0.4.0+5
 publish_to: none
 resolution: workspace
 
@@ -24,9 +24,11 @@ dependencies:
   path_provider: ^2.1.7
   path: ^1.9.1
   http: ^1.7.0
+  web: ^1.1.2
   dartssh2: ^4.5.0
   pinenacl: ^0.6.0
   intl: ^0.20.3
+  archive: ^4.7.1
   sqlite3_flutter_libs: 0.5.42
   eve_core:
     path: ../../packages/eve_core

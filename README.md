@@ -6,7 +6,14 @@ EVE Online 军团管理系统的第一版实现仓库：https://github.com/MC5la
 
 核心方向：**本地优先 + 可选 SSH 远程共享主机**。同一个 Dart 主机内核既可以在手机 App 内运行，也可以作为独立服务运行在可 SSH 登录的主机上；Flutter App 通过本机回环或 SSH 本地端口转发访问它。
 
-当前状态（0.3.0+4）：核心 Dart 包、主机认证/工作区/同步 API 和本地嵌入模式已实现；Flutter 客户端已有登录、工作区、成员、钱包（含分栏名称、最近 30 天流水与市场交易）、系统告警、资产（名称/位置/星系/Jita 估值）、建筑与燃料预警及权限界面，支持真实 EVE 登录、主机同步和远程 SSH 主机。手机端已安装使用并同步真实军团数据。
+当前状态（0.4.0+5）：核心 Dart 包、主机认证/工作区/同步 API 和本地嵌入模式已实现；Flutter 客户端已有登录、工作区、成员、钱包（含分栏名称、最近 30 天流水与市场交易）、系统告警、资产（名称/位置/星系/Jita 估值）、建筑与燃料预警及权限界面，支持真实 EVE 登录、主机同步和远程 SSH 主机。手机端已安装使用并同步真实军团数据。
+
+0.4.0 更新（Flutter Web 与服务器 SSH 部署包）：
+
+- 新增浏览器模式：`AppServices`、`EveCatalog`、`EveImage`、`SecretStore` 等按平台条件导入，Web 版复用同一套白底 iPhone 风格界面、固定一屏主布局与二级分页窗口；浏览器直接走同源 HTTPS API，不再需要本地 SQLite 主机或 SSH 隧道。
+- 浏览器 EVE 登录：PKCE verifier/state 存浏览器 localStorage，跳转 EVE 官方登录并回到 `https://<服务器IP>/auth/callback`；页面加载时自动完成 code→token 交换、主机登录/数据授权与工作区恢复。运行期配置由同源 `/config.json` 提供（部署脚本根据 `EVE_CLIENT_ID` 与公网 IP 生成），因此同一份 Web 构建可部署到不同 IP。
+- 随包数据 Web 读取：`catalog.json.gz` 用 `archive` 在浏览器解压，`thumbs.bin` 用 HTTP Range 按需读取单张 WebP，不整包下载 37MB；角色头像/军团徽标走官方 CDN（已确认 CORS `*`），物品图仍全部来自随包数据。
+- 服务器一键部署包：CI 新增 `server-bundle` 任务，产出 `eve-legion-server-<版本>.tar.gz`，内含主机 x86_64 二进制、Flutter Web 静态文件、Nginx 反代模板、`acme.sh` 与幂等 `deploy.sh`。在只有公网 IP 的 Ubuntu/Debian 服务器上可申请 Let's Encrypt 短期 IP 证书（约 160 小时，cron 每日自动续期）；Nginx 对公网只开放 80（证书续期）与 443，主机仍只监听 `127.0.0.1:17321`。完整步骤见部署包内 `README-DEPLOY.md`。
 
 0.3.0 更新（随包物品数据、中文搜索、HTML 字段与一屏布局）：
 
@@ -54,7 +61,7 @@ FLUTTER_ROOT=/path/to/flutter dart run apps/mobile/tool/fuzzwork_smoke.dart
 FLUTTER_ROOT=/path/to/flutter dart run apps/mobile/tool/eve_public_smoke.dart
 ```
 
-移动端构建命令、EVE 开发者应用配置和原生工程说明见 [docs/mobile-build.md](docs/mobile-build.md)。当前 76 个测试通过（eve_core 30 + eve_host 29 + eve_client 10 + App 纯 Dart 7）。
+移动端构建命令、EVE 开发者应用配置、Web 构建与原生工程说明见 [docs/mobile-build.md](docs/mobile-build.md)，服务器部署见 [docs/host-deployment.md](docs/host-deployment.md)。当前 76 个测试通过（eve_core 30 + eve_host 29 + eve_client 10 + App 纯 Dart 7）。
 
 ## Android 测试包
 

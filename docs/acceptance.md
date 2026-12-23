@@ -94,3 +94,11 @@ App 默认内置当前 EVE 开发者应用的公开 client id 与回调；如需
 - 钱包交易首次回填每个分栏最多 50 页，超过部分不会继续拉取；交易保留最近 30 天。
 - SQLite 数据库文件本身未加密（EVE token 已应用层加密）。
 - 本机无法执行 Flutter，0.2.0/0.3.0 界面的真机视觉、动效与随包资源加载需安装后复验；Android/iOS release 编译已由 GitHub Actions 实际通过。
+
+## 0.4.0 Web 与服务器部署包待复验项
+
+- GitHub Actions `server-bundle` 实际构建出 Flutter Web 与 `eve-legion-server-*.tar.gz` 后，在腾讯云 Ubuntu 24.04 x86_64 服务器执行部署脚本；
+- 浏览器打开 `https://<公网IP>/`，检查与 App 一致的一屏主界面/分页二级窗口、随包物品图与中文搜索、HTML 描述、`/config.json` 生效；
+- EVE 开发者应用登记 `https://<公网IP>/auth/callback` 且启用 7 个 scopes；验证 Web EVE PKCE 回调登录、数据授权、同步与退出；
+- Let's Encrypt IP 证书签发与 cron 续期、Nginx 443/80 端口与腾讯云防火墙、证书到期时间、浏览器实际访问；
+- 验证 Web 刷新后保持登录/工作区，以及手机端旧会话不互相影响。

@@ -6,7 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/app_services.dart';
 import '../data/eve_auth_service.dart';
-import '../data/ssh_host_connection.dart';
+import '../data/ssh_errors.dart';
 import '../l10n/l10n.dart';
 
 final appServicesProvider = Provider<AppServices>(

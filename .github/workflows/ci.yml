@@ -120,6 +120,53 @@ jobs:
         if: steps.build.outcome == 'failure'
         run: exit 1
 
+  server-bundle:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.50.3'
+          channel: stable
+          cache: true
+      - name: Locate Flutter Dart and SDK
+        run: |
+          echo "FLUTTER_ROOT=$(dirname "$(dirname "$(command -v flutter)")")" >> "$GITHUB_ENV"
+          echo "FLUTTER_DART=$(dirname "$(command -v flutter)")/cache/dart-sdk/bin/dart" >> "$GITHUB_ENV"
+      - run: flutter pub get
+      - name: Build Flutter Web
+        id: web_build
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          cd apps/mobile
+          flutter build web --release --no-web-resources-cdn --pwa-strategy=none 2>&1 | tee /var/tmp/web-build.log
+      - name: Publish Web failure log
+        if: steps.web_build.outcome == 'failure'
+        run: |
+          set -e
+          test -f /var/tmp/web-build.log || echo "web build log was not captured" > /var/tmp/web-build.log
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          mkdir -p .ci-diagnostics
+          cp /var/tmp/web-build.log .ci-diagnostics/web-build.log
+          git add -f .ci-diagnostics/web-build.log
+          git commit -m "ci: web build failure log"
+          git push --force origin HEAD:refs/heads/ci-diag-web
+      - name: Fail Web build
+        if: steps.web_build.outcome == 'failure'
+        run: exit 1
+      - name: Build host executable
+        run: |
+          mkdir -p build
+          "$FLUTTER_DART" compile exe apps/host/bin/host.dart -o build/eve-legion-host
+      - name: Build server deployment bundle
+        run: bash tooling/server/build-bundle.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: eve-legion-server
+          path: dist/eve-legion-server-*.tar.gz
+
   ios:
     runs-on: macos-15
     env:

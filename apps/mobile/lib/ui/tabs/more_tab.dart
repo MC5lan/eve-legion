@@ -9,7 +9,8 @@ import '../../state/data_providers.dart';
 import '../../state/session_controller.dart';
 import '../screens/corp_directory_screen.dart';
 import '../screens/data_sources_screen.dart';
-import '../screens/host_manager_screen.dart';
+import '../screens/host_manager_screen_web.dart'
+    if (dart.library.io) '../screens/host_manager_screen.dart';
 import '../screens/structures_screen.dart';
 import '../screens/workspace_admin_screen.dart';
 import '../widgets/atoms.dart';
@@ -117,19 +118,20 @@ class MoreTab extends ConsumerWidget {
                 ),
               ),
       ),
-      _MenuRow(
-        icon: Icons.dns_outlined,
-        color: AppColors.accent,
-        title: tr('主机管理'),
-        subtitle: remote != null ? tr('SSH 远程主机') : tr('本机嵌入主机'),
-        onTap: room.busy
-            ? null
-            : () => Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => const HostManagerScreen(),
+      if (!services.isWeb)
+        _MenuRow(
+          icon: Icons.dns_outlined,
+          color: AppColors.accent,
+          title: tr('主机管理'),
+          subtitle: remote != null ? tr('SSH 远程主机') : tr('本机嵌入主机'),
+          onTap: room.busy
+              ? null
+              : () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const HostManagerScreen(),
+                  ),
                 ),
-              ),
-      ),
+        ),
     ];
 
     return SpaceBackdrop(
@@ -344,14 +346,17 @@ class MoreTab extends ConsumerWidget {
   }
 
   Future<void> _logout(BuildContext context, WidgetRef ref) async {
-    final remoteActive = ref.read(appServicesProvider).isRemoteActive;
+    final services = ref.read(appServicesProvider);
+    final remoteActive = services.isRemoteActive;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: Text(tr('退出登录？')),
         content: Text(
-          remoteActive
-              ? tr('将清除本机保存的远程会话；远程主机上的工作区、数据和同步任务不受影响。')
+          services.isWeb
+              ? tr('将退出当前在线会话并清除浏览器保存的登录状态；服务器上的工作区、数据和同步任务不受影响。')
+              : remoteActive
+              ? tr('将清除本机保存的远程会话；远程主机上的工作区和数据不受影响，同步任务继续运行。')
               : tr('将清除当前主机会话，但保留本机工作区和同步数据。'),
         ),
         actions: [

@@ -1,23 +1,16 @@
-import 'dart:io';
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:path/path.dart' as p;
-import 'package:path_provider/path_provider.dart';
 
+import '../core/storage/secret_store.dart';
 import 'l10n.dart';
 
-Future<File> _languageFile() async {
-  final support = await getApplicationSupportDirectory();
-  return File(p.join(support.path, 'eve_legion', 'language.txt'));
-}
+final _languageStore = SecretStore();
 
 /// Loads the saved UI language before the first frame.
 Future<void> loadSavedLanguage() async {
   try {
-    final file = await _languageFile();
-    if (await file.exists()) {
-      final code = (await file.readAsString()).trim();
+    final code = (await _languageStore.read(SecretKeys.language))?.trim();
+    if (code != null && code.isNotEmpty) {
       L10n.current = code == 'en' ? AppLanguage.en : AppLanguage.zh;
     }
   } catch (_) {
@@ -38,9 +31,7 @@ class AppLanguageNotifier extends Notifier<AppLanguage> {
     L10n.current = language;
     state = language;
     try {
-      final file = await _languageFile();
-      await file.parent.create(recursive: true);
-      await file.writeAsString(language.name, flush: true);
+      await _languageStore.write(SecretKeys.language, language.name);
     } catch (_) {
       // The in-memory switch still applies even if persistence fails.
     }

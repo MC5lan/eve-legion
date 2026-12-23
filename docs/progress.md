@@ -10,6 +10,15 @@
 - 一屏布局：五个主 Tab 用 `FixedTabBody`（可自适应缩放但不滚动）改为固定一屏概览；原长列表改为二级分页窗口：`MembersListScreen`、`MemberEventsScreen`、`AssetSystemsScreen`、`AssetSystemScreen`、`AssetLocationScreen`、`AssetSearchScreen`、`AssetEventsScreen`、`DataSourcesScreen`；共享 `SecondaryHeader`、`PagerBar`、`PagedSwitcher`。资产/交易的二级列表与位置页只保留必要滚动列表或分页，主界面无需上下滑动即可看到全貌。
 - 新增主机测试：`localized_catalog_test.dart`（2）与 `localized_search_test.dart`（2），覆盖中英文名称、分组/类别匹配与资产/交易中文 SQL 搜索；全仓 76 个测试通过（eve_core 30 + eve_host 29 + eve_client 10 + App 7）。
 
+## 0.4.0 更新（Web 端与服务器部署包）
+
+- 平台分层：`app_services.dart`、`eve_catalog.dart`、`eve_image.dart`、`secret_store.dart` 改为 `dart.library.js_interop` 条件导入；IO 版保留原有 SQLite 本机主机/SSH 远程主机，Web 版 `AppServices` 以同源 `HostApiClient` + 浏览器 PKCE + localStorage/SecretStore 实现登录、数据授权、工作区恢复与退出。`language_controller` 改用跨平台 SecretStore。SSH 异常抽到 `ssh_errors.dart`；主机管理页面在 Web 用安全占位页替换。
+- Web 登录回调：`EveOAuthClient.exchangeCode` 直接请求 EVE token 端点（确认返回 CORS `*`）。回调 `/auth/callback` 在 `AppServices.bootstrap()` 中读取 pending PKCE、交换 token、登录主机或提交数据授权，再 `history.replaceState` 回首页并自动恢复会话。Web 配置来自同源 `/config.json`（部署脚本写入），不需要为每个 IP 重新编译。
+- Web 资源：`eve_catalog_web.dart` 用 `archive` 解压随包 gzip 词典，`EveCatalog.thumbBytes` 通过 HTTP `Range` 按需读取 `thumbs.bin`（服务端 206；若返回 200 则内存切片），缩略图 LRU 缓存；`eve_image_web.dart` 用浏览器 `Image.network` 加载头像/徽标（带骨架与重试），类型图点仍优先随包目录。新增 `web/index.html`、manifest、图标与 PWA 入口；Web 依赖新增 `archive`、`web`。
+- 服务器部署包：`tooling/server/deploy.sh` + `nginx-eve-legion.conf.template` + `README-DEPLOY.md`；`tooling/server/build-bundle.sh` 把主机 AOT 二进制、Flutter Web 构建、`tooling/host/`（含 `install.sh`、systemd、`acme.sh`）打为 `eve-legion-server-<版本>.tar.gz`。`.github/workflows/ci.yml` 新增 `server-bundle` job（构建 Web → 编译主机 → 打包并上传 artifact；Web 构建失败会把日志推到 `ci-diag-web` 分支）。
+- 部署脚本：保留已有 `/etc/eve-legion/host.env`（含加密密钥）与 `/var/lib/eve-legion`；安装/更新 Nginx 站点（HTTPS 443、`/v1/` 反代 `127.0.0.1:17321`、SPA fallback、`/config.json` no-store）；用 `acme.sh --cert-profile shortlived --days -2` 为公网 IP 申请 Let's Encrypt 证书（80 端口 standalone HTTP-01），每日 03:17 cron 续期；写 `/opt/eve-legion/web/config.json`。
+- 文档与版本：版本 `0.4.0+5`，App 版本 `0.4.0`；测试仍为 76 个（主机 29 + core 30 + client 10 + App 7）；Web 构建与服务器包由 CI 实际构建验证。
+
 - `eve_core`
   - EVE SSO 原生 PKCE（verifier/challenge、state、授权 URL、回调解析）。
   - EVE JWT 校验（RS256、JWKS 元数据加载/缓存、issuer、audience、expiry、sub、scp）。
@@ -71,7 +80,7 @@
   - 按 Flutter 3.50 模板生成 `apps/mobile/android` 与 `apps/mobile/ios`，应用 ID `com.evelegion.app`，iOS 使用 Swift Package Manager。
   - EVE 回调已登记为 `eveauthlegion://sso/callback`，Android Intent Filter 与 iOS URL Types 使用同一 scheme。AppConfig 默认内置已提供的公开 client id，可用 `EVE_CLIENT_ID`/`EVE_REDIRECT_URI` 覆盖；client secret 未写入仓库或客户端。
   - Android 添加 INTERNET、仅 localhost 允许明文；iOS 添加本地网络 ATS 例外与 Keychain entitlements（flutter_secure_storage）。
-  - Android launcher 名称 `EVE军团`，版本号来自 `0.3.0+4`。
+  - Android launcher 名称 `EVE军团`，版本号来自 `0.4.0+5`。
   - GitHub Actions（run 50789757721，0.1.0 版本）已实际运行通过：Ubuntu 的主机分析/68 个测试/主机 AOT 编译、JDK 21 的 Android release APK 构建与 artifact 上传、macOS 的 iOS 无签名 release 构建全部成功。Android 构建同时把 APK/校验和发布到 `ci-apk` 分支。
   - 部署构建：`tooling/host/build-linux.sh` 改为把主机所需的纯 Dart 包复制到临时 workspace 后独立编译，不要求 Flutter SDK；脚本已在本机无 Flutter 环境下验证并生成的 AOT 主机通过 `/v1/health`。
 - 工具链：Dart SDK 3.14.4 安装于本机并以测试验证。

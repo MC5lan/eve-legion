@@ -184,3 +184,9 @@ App 只通过主机 API 获取数据；本地和远程的主机端使用同一�
 - 一个带 Director/Accountant 角色的测试军团（真实数据验收）。
 - 移动构建环境：CI（Linux x64 + macOS）或本地 Flutter/Android Studio + Mac；Apple Developer 账号用于 iOS 签名/分发。
 - 参考文档：[EVE SSO](https://developers.eveonline.com/docs/services/sso/)、[EVE 原生应用 SSO 流程](https://docs.esi.evetech.net/docs/sso/native_sso_flow.html)、[当前 ESI OpenAPI](https://esi.evetech.net/meta/openapi.json)。
+
+## Web 客户端（0.4.0）
+
+- 同一 Flutter 工程通过条件导入构建 Android/iOS/Web：`AppServices`（IO：本机 SQLite 主机 + SSH；Web：同源 HTTPS 主机 API + 浏览器 PKCE/localStorage）、`EveCatalog`（IO：文件偏移；Web：gzip 词典 + HTTP Range 缩略图）、`EveImage`、`SecretStore`。
+- Web 运行期配置 `config.json` 同源提供 EVE client id 与回调地址；EVE 登录为浏览器跳转 PKCE，回调 `/auth/callback` 在 bootstrap 中完成换 token、主机登录/数据授权与工作区恢复。
+- 部署拓扑：客户端（浏览器）→ Nginx TLS 443（静态 Web + `/v1/` 反代）→ 主机 `127.0.0.1:17321` → SQLite；ACME 80 端口仅用于 IP 证书 HTTP-01 申请/续期，主机端口不暴露公网。

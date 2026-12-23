@@ -81,3 +81,21 @@ App 的 SSH 客户端会使用同一模式。主机指纹、API 监听地址和�
 - 自动从 App 上传二进制并安装主机的向导（部署脚本已可手动通过 SSH 执行）。
 - 系统级推送（APNs/FCM）需要后续推送凭据。
 - 公网 HTTPS 入口不是必须的；如果以后改用公网 API，再单独设计 TLS/网关和认证。
+
+
+## 公网 IP + HTTPS Web 模式（0.4.0 服务器部署包）
+
+如果使用 CI 的 `server-bundle` 产物 `eve-legion-server-<版本>.tar.gz`，可以直接在 Ubuntu/Debian x86_64 服务器上部署 Web 端和主机：
+
+```bash
+scp eve-legion-server-<版本>.tar.gz root@<公网IP>:/tmp/
+ssh root@<公网IP>
+cd /tmp && tar xzf eve-legion-server-<版本>.tar.gz && cd eve-legion-server
+EVE_CLIENT_ID=<EVE client id> PUBLIC_IP=<公网IP> bash deploy.sh
+```
+
+- 主机仍只监听 `127.0.0.1:17321`；Nginx 对外提供 `https://<公网IP>/`（Flutter Web）与 `/v1/` 反向代理，SSH 隧道方式可以继续并存。
+- 没有域名时使用 `acme.sh --cert-profile shortlived --days -2 -d <公网IP> --standalone` 申请 Let's Encrypt IP 短期证书（约 160 小时），cron 每天续期；需要公网 TCP 80 与 443 放行。
+- EVE 开发者应用的 Callback URL 必须是 `https://<公网IP>/auth/callback`；Web 的 Client ID 来自 `/opt/eve-legion/web/config.json`（由 `host.env` 的 `EVE_CLIENT_ID` 生成）。
+- 手机 App 仍连接旧主机时需保证 App 构建使用的 `EVE_CLIENT_ID` 与服务器主机一致，否则主机校验 token audience 会失败。
+- 详细说明见部署包内 `README-DEPLOY.md`（仓库源文件 `tooling/server/README-DEPLOY.md`）。

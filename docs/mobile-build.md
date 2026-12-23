@@ -103,6 +103,20 @@ CI 默认使用仓库内置的公开 EVE client id；若设置了 GitHub variabl
 
 - 物品/舰船/建筑/蓝图缩略图与中英文物品名、描述随 APK 分发（`apps/mobile/assets/eve_data/`，由 `tooling/eve_data/build_catalog.py` 生成）；缩略图在首次运行时从打包资源复制到应用支持目录 `eve_legion/eve_data/thumbs.bin` 并按偏移读取。应用只为角色头像与军团徽标访问 `images.evetech.net`（`characters/{id}/portrait`、`corporations/{id}/logo`）并缓存到 `eve_legion/eve_images/`。Android 清单已声明 INTERNET 权限。
 - 中英文文案随包内置（`apps/mobile/lib/l10n/translations_en.dart`），无需 Flutter 生成步骤；新增中文界面字符串时需同时调用 `tr()`/`trf()` 并在英文词典补充对应条目，`apps/mobile/test/l10n_test.dart` 会校验占位符与空翻译。
-- 本版本 App 版本为 `0.3.0+4`（Android versionCode 4）。
+- 本版本 App 版本为 `0.4.0+5`（Android versionCode 5）。
 
 - 说明：App 没有手写 Android 原生代码；`apps/mobile/android/app/build.gradle.kts` 关闭 release lint（`checkReleaseBuilds = false`），避免 AGP lint 在 CI 上因 JavaDocParser 抛 `NoSuchMethodError` 而中断 APK 发布。
+
+
+## Flutter Web（0.4.0）
+
+```bash
+cd apps/mobile
+flutter build web --release --no-web-resources-cdn --pwa-strategy=none
+```
+
+- Web 入口页/图标在 `apps/mobile/web/`；`--no-web-resources-cdn` 把 CanvasKit 等资源打进本地包，避免运行时访问 gstatic。
+- Web 使用条件导入：`app_services.dart`、`eve_catalog.dart`、`eve_image.dart`、`secret_store.dart` 在 Web 上分别指向 `*_web.dart`；IO 实现保留给 Android/iOS。
+- Web 运行期从同源 `/config.json` 读取 `eveClientId` 与 `eveRedirectUri`；EVE 开发者应用需登记 `https://<公网IP>/auth/callback`。
+- 服务端部署包由 CI 的 `server-bundle` 任务构建：`dart compile exe apps/host/bin/host.dart` + Flutter Web 构建 + `tooling/server/build-bundle.sh`，产物为 `dist/eve-legion-server-<版本>.tar.gz`。
+- 浏览器证书：部署脚本用随包 `acme.sh` 申请 Let's Encrypt IP 地址短期证书（160 小时，`--cert-profile shortlived --days -2`），cron 每天续期；Nginx 只监听 443，80 留给 ACME HTTP-01 stand-alone 验证。

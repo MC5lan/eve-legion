@@ -604,4 +604,11 @@ const Map<String, String> translationsEn = <String, String>{
   "无人机": "Drone",
   "弹药": "Charge",
   "蓝图": "Blueprint",
+  "EVE 登录请求已过期，请重新登录。":
+      "The EVE login request has expired. Please sign in again.",
+  "在线服务器": "Online server",
+  "将清除本机保存的远程会话；远程主机上的工作区和数据不受影响，同步任务继续运行。": "This clears the saved remote session on this device; workspaces and data on the remote host are untouched and sync keeps running.",
+  "将退出当前在线会话并清除浏览器保存的登录状态；服务器上的工作区、数据和同步任务不受影响。": "This signs out of the online session and clears the login state saved in this browser; server workspaces, data and sync are unaffected.",
+  "服务器连接由部署配置决定": "The server connection is defined by the deployment",
+  "请先选择军团工作区。": "Please select a corporation workspace first.",
 };
