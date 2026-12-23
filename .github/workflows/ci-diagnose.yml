@@ -1,0 +1,33 @@
+name: ci-diagnose
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: read
+
+concurrency:
+  group: ci-diagnose
+  cancel-in-progress: true
+
+jobs:
+  diagnose:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Collect failed CI job logs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set +e
+          python3 tooling/ci/collect_failed_jobs.py | tee /var/tmp/ci-collect.out
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          mkdir -p .ci-diagnostics
+          cp /var/tmp/ci-failed-jobs.txt .ci-diagnostics/ci-failed-jobs.txt
+          git add -f .ci-diagnostics/ci-failed-jobs.txt
+          git commit -m "ci: failed job logs" || true
+          git push --force origin HEAD:refs/heads/ci-diag-jobs || true
