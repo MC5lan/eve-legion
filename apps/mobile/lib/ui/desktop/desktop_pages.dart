@@ -42,7 +42,7 @@ class DesktopPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SingleChildScrollView(
-      padding: const EdgeInsets.fromLTRB(32, 28, 32, 44),
+      padding: const EdgeInsets.fromLTRB(28, 26, 28, 40),
       child: Align(
         alignment: Alignment.topCenter,
         child: ConstrainedBox(
@@ -133,7 +133,7 @@ class _DesktopTwoColumn extends StatelessWidget {
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        if (constraints.maxWidth < 900) {
+        if (constraints.maxWidth < 660) {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [left, const SizedBox(height: 22), right],
@@ -578,10 +578,13 @@ class DesktopDashboardTab extends ConsumerWidget {
           ),
         ],
         const SizedBox(height: 16),
-        Row(
-          children: [
-            Expanded(
-              child: _DesktopStatCard(
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final columns = constraints.maxWidth >= 560 ? 3 : 2;
+            final cardWidth =
+                (constraints.maxWidth - 12 * (columns - 1)) / columns;
+            final cards = <Widget>[
+              _DesktopStatCard(
                 icon: Icons.groups_rounded,
                 color: AppColors.accent,
                 label: tr('军团成员'),
@@ -593,10 +596,7 @@ class DesktopDashboardTab extends ConsumerWidget {
                     ? () => onNavigate!(1)
                     : null,
               ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: _DesktopStatCard(
+              _DesktopStatCard(
                 icon: Icons.apartment_rounded,
                 color: canViewStructures ? structureColor : AppColors.textFaint,
                 label: tr('建筑总数'),
@@ -608,10 +608,7 @@ class DesktopDashboardTab extends ConsumerWidget {
                     ? () => _pushScreen(context, const StructuresScreen())
                     : null,
               ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: _DesktopStatCard(
+              _DesktopStatCard(
                 icon: Icons.notifications_none_rounded,
                 color: alerts.isEmpty
                     ? AppColors.success
@@ -625,8 +622,16 @@ class DesktopDashboardTab extends ConsumerWidget {
                     ? null
                     : () => _pushScreen(context, const AlertsScreen()),
               ),
-            ),
-          ],
+            ];
+            return Wrap(
+              spacing: 12,
+              runSpacing: 12,
+              children: [
+                for (final card in cards)
+                  SizedBox(width: cardWidth, child: card),
+              ],
+            );
+          },
         ),
         const SizedBox(height: 16),
         GlassPanel(
@@ -875,28 +880,31 @@ class _DashboardHero extends StatelessWidget {
                   ],
                 ),
                 const SizedBox(height: 12),
-                if (groups != null)
-                  AnimatedNumber(
-                    value: groups!.estimatedValue,
-                    format: (value) => formatIsk(value.toString()),
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 42,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: -1.2,
-                      height: 1.06,
-                    ),
-                  )
-                else
-                  const Text(
-                    '—',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 42,
-                      fontWeight: FontWeight.w700,
-                      height: 1.06,
-                    ),
-                  ),
+                FittedBox(
+                  alignment: Alignment.centerLeft,
+                  fit: BoxFit.scaleDown,
+                  child: groups != null
+                      ? AnimatedNumber(
+                          value: groups!.estimatedValue,
+                          format: (value) => formatIsk(value.toString()),
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 42,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: -1.2,
+                            height: 1.06,
+                          ),
+                        )
+                      : const Text(
+                          '—',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 42,
+                            fontWeight: FontWeight.w700,
+                            height: 1.06,
+                          ),
+                        ),
+                ),
                 const SizedBox(height: 14),
                 Container(
                   height: 0.8,
@@ -1166,32 +1174,47 @@ class DesktopMembersTab extends ConsumerWidget {
                 left: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: _MemberCountCard(
-                            label: tr('全部'),
-                            value: members.length,
-                            color: AppColors.ink,
+                    GlassPanel(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 12,
+                      ),
+                      radius: 20,
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: _MemberStat(
+                              label: tr('全部'),
+                              value: members.length,
+                              color: AppColors.ink,
+                            ),
                           ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: _MemberCountCard(
-                            label: tr('活跃'),
-                            value: activeCount,
-                            color: AppColors.success,
+                          Container(
+                            width: 0.8,
+                            height: 30,
+                            color: AppColors.hairline,
                           ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: _MemberCountCard(
-                            label: tr('离开'),
-                            value: leftCount,
-                            color: AppColors.textMuted,
+                          Expanded(
+                            child: _MemberStat(
+                              label: tr('活跃'),
+                              value: activeCount,
+                              color: AppColors.success,
+                            ),
                           ),
-                        ),
-                      ],
+                          Container(
+                            width: 0.8,
+                            height: 30,
+                            color: AppColors.hairline,
+                          ),
+                          Expanded(
+                            child: _MemberStat(
+                              label: tr('离开'),
+                              value: leftCount,
+                              color: AppColors.textMuted,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                     const SizedBox(height: 16),
                     GlassPanel(
@@ -1355,8 +1378,8 @@ class DesktopMembersTab extends ConsumerWidget {
   }
 }
 
-class _MemberCountCard extends StatelessWidget {
-  const _MemberCountCard({
+class _MemberStat extends StatelessWidget {
+  const _MemberStat({
     required this.label,
     required this.value,
     required this.color,
@@ -1368,35 +1391,31 @@ class _MemberCountCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GlassPanel(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-      radius: 18,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          AnimatedNumber(
-            value: value.toDouble(),
-            format: (animated) => '${animated.round()}',
-            style: TextStyle(
-              fontSize: 26,
-              fontWeight: FontWeight.w700,
-              letterSpacing: -0.6,
-              height: 1.1,
-              color: color,
-              fontFeatures: const [FontFeature.tabularFigures()],
-            ),
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        AnimatedNumber(
+          value: value.toDouble(),
+          format: (animated) => '${animated.round()}',
+          style: TextStyle(
+            fontSize: 23,
+            fontWeight: FontWeight.w700,
+            letterSpacing: -0.5,
+            height: 1.1,
+            color: color,
+            fontFeatures: const [FontFeature.tabularFigures()],
           ),
-          const SizedBox(height: 3),
-          Text(
-            label,
-            style: const TextStyle(
-              color: AppColors.textMuted,
-              fontSize: 12,
-              fontWeight: FontWeight.w500,
-            ),
+        ),
+        const SizedBox(height: 3),
+        Text(
+          label,
+          style: const TextStyle(
+            color: AppColors.textMuted,
+            fontSize: 12,
+            fontWeight: FontWeight.w500,
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }
@@ -1647,30 +1666,42 @@ class DesktopAssetsTab extends ConsumerWidget {
                           _pushScreen(context, const AssetSystemsScreen()),
                     ),
                     const SizedBox(height: 14),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: _FeatureTile(
-                            icon: Icons.manage_search_rounded,
-                            color: AppColors.secondary,
-                            title: tr('搜索物品'),
-                            subtitle: tr('中文 / English'),
-                            onTap: () =>
-                                _pushScreen(context, const AssetSearchScreen()),
-                          ),
-                        ),
-                        const SizedBox(width: 14),
-                        Expanded(
-                          child: _FeatureTile(
-                            icon: Icons.timeline_rounded,
-                            color: AppColors.amber,
-                            title: tr('最近资产变动'),
-                            subtitle: tr('增加、移除与变化'),
-                            onTap: () =>
-                                _pushScreen(context, const AssetEventsScreen()),
-                          ),
-                        ),
-                      ],
+                    LayoutBuilder(
+                      builder: (context, constraints) {
+                        final search = _FeatureTile(
+                          icon: Icons.manage_search_rounded,
+                          color: AppColors.secondary,
+                          title: tr('搜索物品'),
+                          subtitle: tr('中文 / English'),
+                          onTap: () =>
+                              _pushScreen(context, const AssetSearchScreen()),
+                        );
+                        final events = _FeatureTile(
+                          icon: Icons.timeline_rounded,
+                          color: AppColors.amber,
+                          title: tr('最近资产变动'),
+                          subtitle: tr('增加、移除与变化'),
+                          onTap: () =>
+                              _pushScreen(context, const AssetEventsScreen()),
+                        );
+                        if (constraints.maxWidth < 440) {
+                          return Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              search,
+                              const SizedBox(height: 14),
+                              events,
+                            ],
+                          );
+                        }
+                        return Row(
+                          children: [
+                            Expanded(child: search),
+                            const SizedBox(width: 14),
+                            Expanded(child: events),
+                          ],
+                        );
+                      },
                     ),
                   ],
                 ),
@@ -1727,14 +1758,18 @@ class _AssetValuePanel extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 14),
-          AnimatedNumber(
-            value: groups.estimatedValue,
-            format: (value) => formatIsk(value.toString()),
-            style: const TextStyle(
-              fontSize: 40,
-              fontWeight: FontWeight.w700,
-              letterSpacing: -1.1,
-              height: 1.08,
+          FittedBox(
+            alignment: Alignment.centerLeft,
+            fit: BoxFit.scaleDown,
+            child: AnimatedNumber(
+              value: groups.estimatedValue,
+              format: (value) => formatIsk(value.toString()),
+              style: const TextStyle(
+                fontSize: 40,
+                fontWeight: FontWeight.w700,
+                letterSpacing: -1.1,
+                height: 1.08,
+              ),
             ),
           ),
           const SizedBox(height: 14),
@@ -2002,34 +2037,44 @@ class DesktopFinanceTab extends ConsumerWidget {
                       divisions: wallets.length,
                     ),
                     const SizedBox(height: 16),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: _FeatureTile(
-                            icon: Icons.receipt_long_outlined,
-                            color: AppColors.accent,
-                            title: tr('钱包流水'),
-                            subtitle: tr('最近 30 天'),
-                            onTap: () => _pushScreen(
-                              context,
-                              const WalletLedgerScreen(),
-                            ),
+                    LayoutBuilder(
+                      builder: (context, constraints) {
+                        final ledger = _FeatureTile(
+                          icon: Icons.receipt_long_outlined,
+                          color: AppColors.accent,
+                          title: tr('钱包流水'),
+                          subtitle: tr('最近 30 天'),
+                          onTap: () =>
+                              _pushScreen(context, const WalletLedgerScreen()),
+                        );
+                        final trades = _FeatureTile(
+                          icon: Icons.sell_outlined,
+                          color: AppColors.secondary,
+                          title: tr('市场交易'),
+                          subtitle: tr('最近 30 天'),
+                          onTap: () => _pushScreen(
+                            context,
+                            const WalletTransactionsScreen(),
                           ),
-                        ),
-                        const SizedBox(width: 14),
-                        Expanded(
-                          child: _FeatureTile(
-                            icon: Icons.sell_outlined,
-                            color: AppColors.secondary,
-                            title: tr('市场交易'),
-                            subtitle: tr('最近 30 天'),
-                            onTap: () => _pushScreen(
-                              context,
-                              const WalletTransactionsScreen(),
-                            ),
-                          ),
-                        ),
-                      ],
+                        );
+                        if (constraints.maxWidth < 420) {
+                          return Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              ledger,
+                              const SizedBox(height: 14),
+                              trades,
+                            ],
+                          );
+                        }
+                        return Row(
+                          children: [
+                            Expanded(child: ledger),
+                            const SizedBox(width: 14),
+                            Expanded(child: trades),
+                          ],
+                        );
+                      },
                     ),
                   ],
                 ),
@@ -2180,15 +2225,19 @@ class _WalletHeroPanel extends StatelessWidget {
                   ],
                 ),
                 const SizedBox(height: 12),
-                AnimatedNumber(
-                  value: total,
-                  format: (value) => formatIsk(value.toString()),
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 42,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: -1.2,
-                    height: 1.06,
+                FittedBox(
+                  alignment: Alignment.centerLeft,
+                  fit: BoxFit.scaleDown,
+                  child: AnimatedNumber(
+                    value: total,
+                    format: (value) => formatIsk(value.toString()),
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 42,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: -1.2,
+                      height: 1.06,
+                    ),
                   ),
                 ),
                 const SizedBox(height: 14),
@@ -2430,6 +2479,149 @@ class DesktopMoreTab extends ConsumerWidget {
         children: [
           DesktopHeader(title: tr('我的'), subtitle: tr('当前身份、角色权限、语言与主机入口。')),
           const SizedBox(height: 22),
+          GlassPanel(
+            padding: const EdgeInsets.all(22),
+            radius: 24,
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final identity = Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(2),
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        border: Border.all(color: AppColors.line, width: 0.8),
+                      ),
+                      child: EvePortrait(
+                        characterId: workspace.activeCharacterId,
+                        size: 80,
+                        borderRadius: BorderRadius.circular(40),
+                      ),
+                    ),
+                    const SizedBox(width: 18),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            tr('当前活跃角色'),
+                            style: const TextStyle(
+                              color: AppColors.textMuted,
+                              fontSize: 12,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            activeName,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 26,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: -0.5,
+                              height: 1.15,
+                            ),
+                          ),
+                          const SizedBox(height: 9),
+                          Wrap(
+                            spacing: 5,
+                            runSpacing: 5,
+                            children: [
+                              for (final role in shownRoles)
+                                Pill(
+                                  label: role,
+                                  color: role == 'CEO' || role == 'Director'
+                                      ? AppColors.amber
+                                      : AppColors.secondary,
+                                ),
+                              if (extraRoles > 0)
+                                Pill(
+                                  label: '+$extraRoles',
+                                  color: AppColors.textMuted,
+                                  dimmed: true,
+                                ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                );
+                final workspaceBlock = Row(
+                  children: [
+                    TickerBadge(
+                      ticker: workspace.ticker,
+                      corporationId: workspace.corporationId,
+                      size: 48,
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            tr('军团工作区'),
+                            style: const TextStyle(
+                              color: AppColors.textMuted,
+                              fontSize: 12,
+                            ),
+                          ),
+                          const SizedBox(height: 3),
+                          Text(
+                            workspace.corporationName,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 17,
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: -0.2,
+                            ),
+                          ),
+                          const SizedBox(height: 3),
+                          Text(
+                            workspace.isAdmin
+                                ? trf('{0} · 工作区管理员', [workspace.ticker])
+                                : trf('{0} · 游戏角色授权', [workspace.ticker]),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: AppColors.textMuted,
+                              fontSize: 12,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                );
+                if (constraints.maxWidth < 640) {
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      identity,
+                      const SizedBox(height: 18),
+                      const Divider(height: 1),
+                      const SizedBox(height: 16),
+                      workspaceBlock,
+                    ],
+                  );
+                }
+                return Row(
+                  children: [
+                    Expanded(flex: 6, child: identity),
+                    Container(
+                      width: 0.8,
+                      height: 64,
+                      margin: const EdgeInsets.symmetric(horizontal: 24),
+                      color: AppColors.hairline,
+                    ),
+                    Expanded(flex: 4, child: workspaceBlock),
+                  ],
+                );
+              },
+            ),
+          ),
+          const SizedBox(height: 18),
           _DesktopTwoColumn(
             leftFlex: 5,
             rightFlex: 7,
@@ -2437,119 +2629,84 @@ class DesktopMoreTab extends ConsumerWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 GlassPanel(
-                  padding: const EdgeInsets.all(20),
-                  radius: 22,
-                  child: Row(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(2),
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          border: Border.all(color: AppColors.line, width: 0.8),
-                        ),
-                        child: EvePortrait(
-                          characterId: workspace.activeCharacterId,
-                          size: 64,
-                          borderRadius: BorderRadius.circular(32),
-                        ),
-                      ),
-                      const SizedBox(width: 16),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              tr('当前活跃角色'),
-                              style: const TextStyle(
-                                color: AppColors.textMuted,
-                                fontSize: 11.5,
-                              ),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              activeName,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontSize: 21,
-                                fontWeight: FontWeight.w700,
-                                letterSpacing: -0.4,
-                                height: 1.2,
-                              ),
-                            ),
-                            const SizedBox(height: 8),
-                            Wrap(
-                              spacing: 5,
-                              runSpacing: 5,
+                  padding: const EdgeInsets.fromLTRB(18, 16, 16, 16),
+                  radius: 20,
+                  child: LayoutBuilder(
+                    builder: (context, constraints) {
+                      final title = Row(
+                        children: [
+                          const IconTile(
+                            icon: Icons.translate_rounded,
+                            color: AppColors.accent,
+                            size: 38,
+                            radius: 11,
+                          ),
+                          const SizedBox(width: 14),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                for (final role in shownRoles)
-                                  Pill(
-                                    label: role,
-                                    color: role == 'CEO' || role == 'Director'
-                                        ? AppColors.amber
-                                        : AppColors.secondary,
+                                Text(
+                                  tr('语言'),
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w600,
+                                    fontSize: 15,
                                   ),
-                                if (extraRoles > 0)
-                                  Pill(
-                                    label: '+$extraRoles',
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  tr('中文 / English'),
+                                  style: const TextStyle(
                                     color: AppColors.textMuted,
-                                    dimmed: true,
+                                    fontSize: 11.5,
                                   ),
+                                ),
                               ],
                             ),
+                          ),
+                        ],
+                      );
+                      final selector = AppSegmented<AppLanguage>(
+                        height: 36,
+                        fontSize: 12.5,
+                        selected: language,
+                        onChanged: (value) => ref
+                            .read(appLanguageProvider.notifier)
+                            .setLanguage(value),
+                        segments: const [
+                          AppSegment(value: AppLanguage.zh, label: '中文'),
+                          AppSegment(value: AppLanguage.en, label: 'EN'),
+                        ],
+                      );
+                      if (constraints.maxWidth < 380) {
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            title,
+                            const SizedBox(height: 12),
+                            selector,
                           ],
-                        ),
-                      ),
-                    ],
+                        );
+                      }
+                      return Row(
+                        children: [
+                          Expanded(child: title),
+                          const SizedBox(width: 12),
+                          SizedBox(width: 176, child: selector),
+                        ],
+                      );
+                    },
                   ),
                 ),
                 const SizedBox(height: 16),
                 GlassPanel(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 14, 12),
+                  padding: const EdgeInsets.all(14),
                   radius: 18,
-                  child: Row(
-                    children: [
-                      const IconTile(
-                        icon: Icons.translate_rounded,
-                        color: AppColors.accent,
-                        size: 34,
-                        radius: 10,
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Text(
-                          tr('语言'),
-                          style: const TextStyle(
-                            fontWeight: FontWeight.w600,
-                            fontSize: 14,
-                          ),
-                        ),
-                      ),
-                      SizedBox(
-                        width: 160,
-                        child: AppSegmented<AppLanguage>(
-                          height: 34,
-                          fontSize: 12.5,
-                          selected: language,
-                          onChanged: (value) => ref
-                              .read(appLanguageProvider.notifier)
-                              .setLanguage(value),
-                          segments: const [
-                            AppSegment(value: AppLanguage.zh, label: '中文'),
-                            AppSegment(value: AppLanguage.en, label: 'EN'),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 16),
-                Row(
-                  children: [
-                    Expanded(
-                      child: OutlinedButton.icon(
+                  child: LayoutBuilder(
+                    builder: (context, constraints) {
+                      final refreshButton = OutlinedButton.icon(
                         style: OutlinedButton.styleFrom(
-                          minimumSize: const Size(0, 44),
+                          minimumSize: const Size(0, 46),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(13),
                           ),
@@ -2559,15 +2716,12 @@ class DesktopMoreTab extends ConsumerWidget {
                             : () => refreshSessionAndWorkspace(context, ref),
                         icon: const Icon(Icons.refresh_rounded, size: 17),
                         label: Text(tr('刷新角色与权限')),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: OutlinedButton.icon(
+                      );
+                      final logoutButton = OutlinedButton.icon(
                         style: OutlinedButton.styleFrom(
                           backgroundColor: const Color(0xFFFFF1F0),
                           foregroundColor: AppColors.danger,
-                          minimumSize: const Size(0, 44),
+                          minimumSize: const Size(0, 46),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(13),
                           ),
@@ -2577,16 +2731,36 @@ class DesktopMoreTab extends ConsumerWidget {
                             : () => _logout(context, ref),
                         icon: const Icon(Icons.logout_rounded, size: 17),
                         label: Text(tr('退出登录')),
-                      ),
-                    ),
-                  ],
+                      );
+                      if (constraints.maxWidth < 380) {
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            refreshButton,
+                            const SizedBox(height: 10),
+                            logoutButton,
+                          ],
+                        );
+                      }
+                      return Row(
+                        children: [
+                          Expanded(child: refreshButton),
+                          const SizedBox(width: 12),
+                          Expanded(child: logoutButton),
+                        ],
+                      );
+                    },
+                  ),
                 ),
-                const SizedBox(height: 12),
-                Text(
-                  'EVE Legion ${AppConfig.appVersion}',
-                  style: const TextStyle(
-                    color: AppColors.textFaint,
-                    fontSize: 11.5,
+                const SizedBox(height: 14),
+                Padding(
+                  padding: const EdgeInsets.only(left: 4),
+                  child: Text(
+                    'EVE Legion ${AppConfig.appVersion}',
+                    style: const TextStyle(
+                      color: AppColors.textFaint,
+                      fontSize: 11.5,
+                    ),
                   ),
                 ),
               ],
@@ -2595,14 +2769,43 @@ class DesktopMoreTab extends ConsumerWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 GlassPanel(
-                  padding: const EdgeInsets.fromLTRB(14, 12, 14, 8),
+                  padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
                   radius: 22,
                   child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      for (var i = 0; i < menu.length; i++) ...[
-                        if (i > 0) const Divider(height: 1),
-                        menu[i],
-                      ],
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 2),
+                        child: _PanelHeading(title: tr('快捷入口')),
+                      ),
+                      const SizedBox(height: 10),
+                      LayoutBuilder(
+                        builder: (context, constraints) {
+                          final columns = constraints.maxWidth >= 560 ? 2 : 1;
+                          final rows = <Widget>[];
+                          for (var i = 0; i < menu.length; i += columns) {
+                            rows.add(
+                              Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  for (var j = 0; j < columns; j++) ...[
+                                    if (j > 0) const SizedBox(width: 10),
+                                    Expanded(
+                                      child: i + j < menu.length
+                                          ? menu[i + j]
+                                          : const SizedBox.shrink(),
+                                    ),
+                                  ],
+                                ],
+                              ),
+                            );
+                            if (i + columns < menu.length) {
+                              rows.add(const Divider(height: 1));
+                            }
+                          }
+                          return Column(children: rows);
+                        },
+                      ),
                     ],
                   ),
                 ),

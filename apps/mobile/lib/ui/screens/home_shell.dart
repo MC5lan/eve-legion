@@ -128,6 +128,14 @@ class _HomeShellState extends ConsumerState<HomeShell>
       ref.read(homeTabIndexProvider.notifier).select(next);
     }
 
+    Widget tabRoot(int tabIndex, Widget child) {
+      if (!AppLayout.isDesktop(context)) return child;
+      return _DesktopTabNavigator(
+        key: ValueKey('desktop-tab-$tabIndex'),
+        child: child,
+      );
+    }
+
     final tabs = FadeTransition(
       opacity: fade,
       child: SlideTransition(
@@ -135,14 +143,17 @@ class _HomeShellState extends ConsumerState<HomeShell>
         child: IndexedStack(
           index: index,
           children: [
-            DashboardTab(
-              onNavigate: (next) =>
-                  ref.read(homeTabIndexProvider.notifier).select(next),
+            tabRoot(
+              0,
+              DashboardTab(
+                onNavigate: (next) =>
+                    ref.read(homeTabIndexProvider.notifier).select(next),
+              ),
             ),
-            const MembersTab(),
-            const AssetsTab(),
-            const FinanceTab(),
-            const MoreTab(),
+            tabRoot(1, const MembersTab()),
+            tabRoot(2, const AssetsTab()),
+            tabRoot(3, const FinanceTab()),
+            tabRoot(4, const MoreTab()),
           ],
         ),
       ),
@@ -190,7 +201,9 @@ class _HomeShellState extends ConsumerState<HomeShell>
                             .clearError(),
                       ),
                     ),
-                  Expanded(child: tabs),
+                  Expanded(
+                    child: DesktopContentScope(enabled: true, child: tabs),
+                  ),
                 ],
               ),
             ),
@@ -392,6 +405,24 @@ class _HomeShellState extends ConsumerState<HomeShell>
             .showSnackBar(SnackBar(content: Text(error)));
       }
     }
+  }
+}
+
+class _DesktopTabNavigator extends StatelessWidget {
+  const _DesktopTabNavigator({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return Navigator(
+      onGenerateRoute: (settings) => PageRouteBuilder<void>(
+        settings: settings,
+        pageBuilder: (context, animation, secondaryAnimation) => child,
+        transitionDuration: Duration.zero,
+        reverseTransitionDuration: Duration.zero,
+      ),
+    );
   }
 }
 
@@ -797,6 +828,7 @@ class _TabButton extends StatelessWidget {
               AnimatedDefaultTextStyle(
                 duration: const Duration(milliseconds: 200),
                 style: TextStyle(
+                  fontFamily: AppFonts.family,
                   fontSize: 10.5,
                   fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
                   color: selected ? AppColors.text : const Color(0xFF8E8E93),

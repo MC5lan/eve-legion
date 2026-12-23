@@ -3,6 +3,30 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/theme/app_theme.dart';
 import '../../l10n/l10n.dart';
 
+/// Marks routes that live inside the desktop content shell (beside the
+/// persistent sidebar). Secondary pages use this to fill the content area
+/// instead of rendering as a narrow phone column.
+class DesktopContentScope extends InheritedWidget {
+  const DesktopContentScope({
+    super.key,
+    required this.enabled,
+    required super.child,
+  });
+
+  final bool enabled;
+
+  static bool isEnabled(BuildContext context) {
+    return context
+            .dependOnInheritedWidgetOfExactType<DesktopContentScope>()
+            ?.enabled ??
+        false;
+  }
+
+  @override
+  bool updateShouldNotify(DesktopContentScope oldWidget) =>
+      enabled != oldWidget.enabled;
+}
+
 /// Clean white canvas. Kept as a wrapper so existing screens share one
 /// background and stay free of gradients, stars or dark translucent layers.
 class SpaceBackdrop extends StatelessWidget {
@@ -17,6 +41,18 @@ class SpaceBackdrop extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (DesktopContentScope.isEnabled(context)) {
+      return ColoredBox(
+        color: const Color(0xFFF5F5F7),
+        child: Align(
+          alignment: Alignment.topCenter,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 1320),
+            child: SizedBox.expand(child: child),
+          ),
+        ),
+      );
+    }
     return LayoutBuilder(
       builder: (context, constraints) {
         final desktop = constraints.maxWidth >= AppLayout.desktopBreakpoint;

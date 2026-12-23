@@ -203,6 +203,7 @@ class AppSegmented<T> extends StatelessWidget {
                               child: AnimatedDefaultTextStyle(
                                 duration: const Duration(milliseconds: 180),
                                 style: TextStyle(
+                                  fontFamily: AppFonts.family,
                                   fontSize: fontSize,
                                   fontWeight: segment.value == selected
                                       ? FontWeight.w600
