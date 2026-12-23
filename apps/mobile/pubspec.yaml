@@ -45,6 +45,10 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  fonts:
+    - family: NotoSansSC
+      fonts:
+        - asset: assets/fonts/NotoSansSC-Regular-Subset.otf
   assets:
     - assets/eve_data/catalog.json.gz
     - assets/eve_data/thumbs.bin

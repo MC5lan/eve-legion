@@ -1,5 +1,13 @@
 import 'package:material_ui/material_ui.dart';
 
+/// Bundled CJK-capable UI font. Flutter Web's default font fallback fetches
+/// Noto fonts from Google's CDN at runtime, which is unreliable on mainland
+/// networks and leaves every Chinese glyph as a tofu box. Loading the subset
+/// shipped with the app makes Chinese render offline on both web and mobile.
+abstract final class AppFonts {
+  static const family = 'NotoSansSC';
+}
+
 /// Light, high-contrast palette inspired by iOS grouped surfaces: white
 /// canvas, near-black type, hairline separators and a single system blue
 /// accent. Warm gold marks ISK values and balances.
@@ -85,6 +93,8 @@ abstract final class AppTheme {
     final base = ThemeData(
       useMaterial3: true,
       brightness: Brightness.light,
+      fontFamily: AppFonts.family,
+      fontFamilyFallback: const [AppFonts.family],
       colorScheme: scheme,
       scaffoldBackgroundColor: AppColors.background,
       splashFactory: NoSplash.splashFactory,
@@ -178,7 +188,14 @@ abstract final class AppTheme {
         );
 
     return base.copyWith(
-      textTheme: textTheme,
+      textTheme: textTheme.apply(
+        fontFamily: AppFonts.family,
+        fontFamilyFallback: const [AppFonts.family],
+      ),
+      primaryTextTheme: base.primaryTextTheme.apply(
+        fontFamily: AppFonts.family,
+        fontFamilyFallback: const [AppFonts.family],
+      ),
       appBarTheme: const AppBarTheme(
         backgroundColor: AppColors.background,
         surfaceTintColor: Colors.transparent,
@@ -187,6 +204,7 @@ abstract final class AppTheme {
         foregroundColor: AppColors.text,
         centerTitle: true,
         titleTextStyle: TextStyle(
+          fontFamily: AppFonts.family,
           color: AppColors.text,
           fontSize: 17,
           fontWeight: FontWeight.w600,
@@ -236,6 +254,7 @@ abstract final class AppTheme {
           vertical: 13,
         ),
         hintStyle: const TextStyle(
+          fontFamily: AppFonts.family,
           color: Color(0xFF8E8E93),
           fontSize: 15,
           fontWeight: FontWeight.w400,
@@ -274,6 +293,7 @@ abstract final class AppTheme {
             borderRadius: BorderRadius.circular(16),
           ),
           textStyle: const TextStyle(
+            fontFamily: AppFonts.family,
             fontSize: 15.5,
             fontWeight: FontWeight.w600,
             letterSpacing: -0.1,
@@ -292,6 +312,7 @@ abstract final class AppTheme {
             borderRadius: BorderRadius.circular(16),
           ),
           textStyle: const TextStyle(
+            fontFamily: AppFonts.family,
             fontSize: 15,
             fontWeight: FontWeight.w600,
             letterSpacing: -0.1,
@@ -302,7 +323,11 @@ abstract final class AppTheme {
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
           foregroundColor: AppColors.accent,
-          textStyle: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+          textStyle: const TextStyle(
+            fontFamily: AppFonts.family,
+            fontSize: 15,
+            fontWeight: FontWeight.w600,
+          ),
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
           minimumSize: const Size(36, 36),
           overlayColor: const Color(0x0D007AFF),
@@ -317,6 +342,7 @@ abstract final class AppTheme {
         labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
         labelTextStyle: WidgetStateProperty.resolveWith((states) {
           return TextStyle(
+            fontFamily: AppFonts.family,
             fontSize: 11,
             fontWeight: states.contains(WidgetState.selected)
                 ? FontWeight.w600
@@ -350,12 +376,14 @@ abstract final class AppTheme {
         elevation: 24,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
         titleTextStyle: const TextStyle(
+          fontFamily: AppFonts.family,
           color: AppColors.text,
           fontSize: 18,
           fontWeight: FontWeight.w700,
           letterSpacing: -0.2,
         ),
         contentTextStyle: const TextStyle(
+          fontFamily: AppFonts.family,
           color: AppColors.textMuted,
           fontSize: 14.5,
           height: 1.5,
@@ -364,6 +392,7 @@ abstract final class AppTheme {
       snackBarTheme: SnackBarThemeData(
         backgroundColor: AppColors.ink,
         contentTextStyle: const TextStyle(
+          fontFamily: AppFonts.family,
           color: Colors.white,
           fontSize: 14,
           fontWeight: FontWeight.w500,
@@ -388,6 +417,7 @@ abstract final class AppTheme {
         selectedColor: AppColors.ink,
         side: BorderSide.none,
         labelStyle: const TextStyle(
+          fontFamily: AppFonts.family,
           color: AppColors.text,
           fontSize: 13,
           fontWeight: FontWeight.w500,
