@@ -12,7 +12,22 @@ class SpaceBackdrop extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ColoredBox(color: AppColors.background, child: child);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final wide = constraints.maxWidth > 640;
+        final width = wide ? 560.0 : constraints.maxWidth;
+        return ColoredBox(
+          color: wide ? const Color(0xFFF2F2F7) : AppColors.background,
+          child: Center(
+            child: SizedBox(
+              width: width,
+              height: constraints.maxHeight,
+              child: ColoredBox(color: AppColors.background, child: child),
+            ),
+          ),
+        );
+      },
+    );
   }
 }
 
