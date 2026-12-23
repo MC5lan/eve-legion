@@ -67,13 +67,46 @@ jobs:
           PY
           cat apps/mobile/build/web/config.json
       - name: Configure GitHub Pages
+        id: configure_pages
+        continue-on-error: true
         uses: actions/configure-pages@v5
         with:
           enablement: true
       - name: Upload Pages artifact
+        if: steps.configure_pages.outcome == 'success'
         uses: actions/upload-pages-artifact@v3
         with:
           path: apps/mobile/build/web
       - name: Deploy to GitHub Pages
         id: deployment
+        if: steps.configure_pages.outcome == 'success'
+        continue-on-error: true
         uses: actions/deploy-pages@v4
+      - name: Diagnose Pages failure
+        if: steps.configure_pages.outcome != 'success' || steps.deployment.outcome != 'success'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set +e
+          {
+            echo "configure_pages=${{ steps.configure_pages.outcome }}"
+            echo "deployment=${{ steps.deployment.outcome }}"
+            echo "repo=$GITHUB_REPOSITORY ref=$GITHUB_REF sha=$GITHUB_SHA"
+            echo "--- repo ---"
+            curl -sS -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/$GITHUB_REPOSITORY" | python3 -c "import sys,json; d=json.load(sys.stdin); print({k:d.get(k) for k in ['private','visibility','archived','fork','has_pages','default_branch']}); print(d.get('message'))" 2>&1
+            echo "--- pages ---"
+            curl -sS -i -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/$GITHUB_REPOSITORY/pages" | head -c 3000
+            echo
+            echo "--- environments ---"
+            curl -sS -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" "https://api.github.com/repos/$GITHUB_REPOSITORY/environments" | head -c 1500
+          } 2>&1 | tee /var/tmp/pages-deploy.log
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          mkdir -p .ci-diagnostics
+          cp /var/tmp/pages-deploy.log .ci-diagnostics/pages-deploy.log
+          git add -f .ci-diagnostics/pages-deploy.log
+          git commit -m "ci: pages deploy failure log" || true
+          git push --force origin HEAD:refs/heads/ci-diag-pages || true
+      - name: Fail Pages deployment
+        if: steps.configure_pages.outcome != 'success' || steps.deployment.outcome != 'success'
+        run: exit 1
